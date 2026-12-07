@@ -102,6 +102,11 @@ export function createApiClient(options: { baseUrl?: string; fetcher?: Fetcher }
       const response = await send(apiPaths.report(id), { signal });
       return response.text();
     },
+    /** 某个历史版本的 Markdown 原文（供版本校样对比按需读取）。 */
+    async getVersionText(id: string, versionId: string, signal?: AbortSignal): Promise<string> {
+      const response = await send(apiPaths.reportVersion(id, versionId), { signal });
+      return response.text();
+    },
     /** 在全部动态的标题与正文里搜索，返回命中的动态 id。 */
     async search(query: string, signal?: AbortSignal): Promise<SearchResponse> {
       const data = await request<Partial<SearchResponse>>(`${apiPaths.search}?${new URLSearchParams({ q: query })}`, { signal });

@@ -1,5 +1,5 @@
-import { extractArxivIds, extractCveIds, extractGhsaIds, extractGithubRepo } from '#shared';
-import type { FeedCluster, FeedSeverity, StorySummary } from '#shared';
+import { CATEGORIES, extractArxivIds, extractCveIds, extractGhsaIds, extractGithubRepo } from '#shared';
+import type { Category, FeedCluster, FeedSeverity, StorySummary } from '#shared';
 import { FEED_SOURCE_CODES, tagCode } from './labels.ts';
 
 /** 拾讯五类由真实数据基因决定的信号物种。 */
@@ -53,7 +53,15 @@ const PAPER_KEYWORDS =
   /\b(arXiv|preprint|VQ-VAE|diffusion|latent space|theorem|Quasi-Riemann|Lean)\b|预印本|论文|形式数学|并行生成|潜空间/i;
 const REPO_KEYWORDS =
   /\b(Apache 2\.0|MIT License|GPL|open[- ]source|open weights|MoE|vLLM|SGLang|BF16|FP8|NVFP4|MCP|CLI|SDK)\b|开源权重|开源项目|正式开源|开源发布|开源替代/i;
-const IN_WILD_KEYWORDS = /\b(KEV|in[- ]the[- ]wild|actively exploited|0-?day)\b|在野|活跃利用|加入\s*KEV/i;
+const IN_WILD_POSITIVE = /\b(KEV|in[- ]the[- ]wild|actively exploited)\b|加入\s*KEV/i;
+const IN_WILD_CN = /(?:^|[^无未没])(?:在野利用|活跃利用)/;
+const IN_WILD_NEGATED = /(?:无|未|没有|尚无|未见|暂无)(?:已知)?(?:在野|活跃利用)/;
+
+function detectInTheWild(text: string): boolean {
+  if (IN_WILD_POSITIVE.test(text)) return true;
+  if (IN_WILD_NEGATED.test(text)) return false;
+  return IN_WILD_CN.test(text);
+}
 
 const TECH_TOKEN_PATTERNS: readonly [RegExp, string][] = [
   [/\bApache\s*2\.0\b/i, 'Apache 2.0'],
@@ -92,6 +100,17 @@ const TECH_TOKEN_PATTERNS: readonly [RegExp, string][] = [
   [/\bGo\b|\bGolang\b/i, 'Go'],
 ];
 
+const BROAD_CATEGORY_SET: ReadonlySet<string> = new Set<Category>(CATEGORIES);
+const VERBATIM_TERM_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'are', 'was', 'were', 'not', 'but',
+  'via', 'into', 'over', 'than', 'more', 'already', 'clean', 'next', 'new', 'old', 'bug',
+  'root', 'exploit', 'agents', 'agent', 'token', 'coding', 'reasoning', 'active', 'context',
+  'https', 'http', 'com', 'org', 'net', 'www', 'github', 'arxiv', 'cve', 'ghsa',
+]);
+const HIGH_SIGNAL_TERM_PATTERN =
+  /\b(?:[A-Z][A-Za-z0-9]*(?:[-./][A-Za-z0-9]+)+|[A-Z]{2,}[0-9]*|[A-Z][a-z]+[A-Z][A-Za-z0-9]*|[A-Z][a-z]{2,}\s+\d+(?:\.\d+)?|[a-z]{4,}(?:-[a-z]{3,})+|lrand48|polysemantic|diffusion|latent\s+space)\b/g;
+const PROPER_NOUN_PATTERN = /\b[A-Z][a-z]{3,}\b/g;
+
 function extractTechChips(seedTags: readonly string[], text: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -100,12 +119,15 @@ function extractTechChips(seedTags: readonly string[], text: string): string[] {
     if (!clean || clean.length > 18) return;
     const key = clean.toLowerCase();
     if (seen.has(key)) return;
+    if (out.some((prev) => prev.toLowerCase().startsWith(`${key} `) || key.startsWith(`${prev.toLowerCase()} `))) {
+      return;
+    }
     seen.add(key);
     out.push(clean);
   };
 
   for (const t of seedTags) {
-    if (!/^CVSS/i.test(t) && !/^CVE-\d{4}-/i.test(t) && !/条评论$/.test(t)) {
+    if (!BROAD_CATEGORY_SET.has(t) && !/^CVSS/i.test(t) && !/^CVE-\d{4}-/i.test(t) && !/条评论$/.test(t)) {
       push(t);
     }
     if (out.length >= 3) return out;
@@ -114,6 +136,17 @@ function extractTechChips(seedTags: readonly string[], text: string): string[] {
   for (const [pattern, label] of TECH_TOKEN_PATTERNS) {
     if (pattern.test(text)) push(label);
     if (out.length >= 3) return out;
+  }
+
+  for (const pattern of [HIGH_SIGNAL_TERM_PATTERN, PROPER_NOUN_PATTERN]) {
+    if (out.length >= 3) break;
+    for (const match of text.matchAll(pattern)) {
+      const term = match[0].replace(/\s+/g, ' ');
+      if (term.length < 3 || VERBATIM_TERM_STOPWORDS.has(term.toLowerCase())) continue;
+      if (/^(?:CVE|GHSA)-/i.test(term)) continue;
+      push(term);
+      if (out.length >= 3) break;
+    }
   }
   return out;
 }
@@ -179,7 +212,7 @@ function extractCommonSignals(
   const arxivs = extractArxivIds(fullText);
   const arxivId = arxivs[0] ?? (options.allowBareArxiv ? (fullText.match(BARE_ARXIV_PATTERN)?.[1] ?? null) : null);
   const repoSlug = inferKnownRepoSlug(repoText, options.url);
-  const inTheWild = Boolean(options.forceInTheWild) || IN_WILD_KEYWORDS.test(fullText);
+  const inTheWild = Boolean(options.forceInTheWild) || detectInTheWild(fullText);
   const handle = options.author
     ? options.author.startsWith('@')
       ? options.author

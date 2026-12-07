@@ -162,3 +162,30 @@ export function toggleMutedChannel(current: ChannelPrefs, channelId: string): { 
 export function clearAllMutedChannels(current: ChannelPrefs): void {
   channelPrefsStore.set({ ...current, muted: [] });
 }
+
+export type BatchChannelAction = 'pin' | 'unpin' | 'mute' | 'unmute';
+
+/** 批量置顶或静音频道（单次原子写入 localStorage，互斥关系与单项切换一致）。 */
+export function batchUpdateChannelPrefs(
+  current: ChannelPrefs,
+  channelIds: readonly string[],
+  action: BatchChannelAction,
+): void {
+  if (channelIds.length === 0) return;
+  const pinned = new Set(current.pinned);
+  const muted = new Set(current.muted);
+  for (const id of channelIds) {
+    if (action === 'pin') {
+      pinned.add(id);
+      muted.delete(id);
+    } else if (action === 'unpin') {
+      pinned.delete(id);
+    } else if (action === 'mute') {
+      muted.add(id);
+      pinned.delete(id);
+    } else {
+      muted.delete(id);
+    }
+  }
+  channelPrefsStore.set({ pinned: [...pinned], muted: [...muted] });
+}

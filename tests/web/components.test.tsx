@@ -377,8 +377,8 @@ test('FeedView list density renders compact rows with a working view toggle', ()
   const html = renderToStaticMarkup(
     <FeedView feed={state} source={null} onSource={noop} onLoadMore={noop} onReload={noop} onFilters={noop} density="list" onDensity={noop} />,
   );
-  assert.match(html, /aria-pressed="true" aria-label="列表视图"/);
-  assert.match(html, /aria-pressed="false" aria-label="卡片视图"/);
+  assert.match(html, /role="radio" aria-checked="true"[^>]*aria-label="列表视图"/);
+  assert.match(html, /role="radio" aria-checked="false"[^>]*aria-label="卡片视图"/);
   assert.equal([...html.matchAll(/data-species=/g)].length, 2);
   assert.match(html, /CVE-2026-7/);
   assert.match(html, /▲ 88/);
@@ -443,4 +443,32 @@ test('ReaderView renders editorial masthead, semantic story insight blocks, 2-le
   const html2 = renderToStaticMarkup(<Markdown raw={seeds[2].raw} hideLeadingH1 />);
   assert.match(html2, /md-unnumbered-entry/);
   assert.doesNotMatch(html2, /<h1/);
+});
+
+test('FeedView exposes 138-channel Combobox trigger and SourcesTable renders sortable headers with batch checkboxes', async () => {
+  const { default: ArchiveList } = await import('#web/components/ArchiveList.tsx');
+  const { SourcesTable } = await import('#web/components/sources/SourcesTable.tsx');
+
+  const chList = [
+    channel({ id: 'nvd', source: 'nvd', group: 'vulns', name: 'NVD 高危漏洞', lastRunAt: '2026-10-19T11:30:00Z', ok: true, fetched: 5 }),
+    channel({ id: 'hn', source: 'hackernews', group: 'community', name: 'Hacker News', lastRunAt: '2026-10-19T11:50:00Z', ok: true, fetched: 30 }),
+  ];
+  const feedHtml = renderToStaticMarkup(
+    <FeedView feed={feedState({ channels: chList })} source={null} onSource={noop} onLoadMore={noop} onReload={noop} onFilters={noop} />,
+  );
+  assert.match(feedHtml, /按具体频道检索与筛选/);
+  assert.match(feedHtml, /频道 \(2\)/);
+
+  const tableHtml = renderToStaticMarkup(
+    <SourcesTable channels={chList} now={Date.parse('2026-10-19T12:00:00Z')} onBatchChannels={noop} onTogglePin={noop} onToggleMute={noop} />,
+  );
+  assert.match(tableHtml, /全选当前列表频道/);
+  assert.match(tableHtml, /最新内容/);
+  assert.match(tableHtml, /最近抓取/);
+
+  const summaries = seeds.map((r) => reportSummary(r));
+  const counts = new Map(summaries.map((r) => [r.id, r.stories.length]));
+  const archiveHtml = renderToStaticMarkup(<ArchiveList reports={summaries} storyCounts={counts} onOpen={noop} />);
+  assert.match(archiveHtml, /按日历跳选刊期/);
+  assert.match(archiveHtml, /全部专题/);
 });

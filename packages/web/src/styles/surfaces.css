@@ -26,13 +26,13 @@
   display: none;
 }
 
-/* designeer.xyz 两侧 16px 6×6 对角细工程斜纹轨道 */
+/* 两侧 12px 极细工程制图斜纹边轨 */
 .hatched-rail {
   background-size: 6px 6px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='black' stroke-opacity='0.075'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='black' stroke-opacity='0.045'/%3E%3C/svg%3E");
 }
 :root[data-theme='dark'] .hatched-rail {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='white' stroke-opacity='0.085'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='white' stroke-opacity='0.06'/%3E%3C/svg%3E");
 }
 
 /* ============================================================================
@@ -78,14 +78,14 @@
 /* Porcelain tactile pill — exact designeer.xyz feather-light 0% top / 6.8% bottom rim */
 .surface-outline {
   --surface-top: #ffffff;
-  --surface-bottom: #fafafb;
-  --surface-edge-top: rgba(0, 0, 0, 0.02);
-  --surface-edge-mid: rgba(0, 0, 0, 0.05);
-  --surface-edge-bottom: rgba(0, 0, 0, 0.085);
+  --surface-bottom: #fdfdfc;
+  --surface-edge-top: rgba(22, 22, 21, 0.08);
+  --surface-edge-mid: rgba(22, 22, 21, 0.095);
+  --surface-edge-bottom: rgba(22, 22, 21, 0.115);
   --surface-hi: #ffffff;
-  --surface-shade: rgba(0, 0, 0, 0.04);
-  --surface-drop-near: rgba(0, 0, 0, 0.03);
-  --surface-drop: rgba(0, 0, 0, 0.045);
+  --surface-shade: rgba(22, 22, 21, 0.02);
+  --surface-drop-near: rgba(22, 22, 21, 0.02);
+  --surface-drop: rgba(22, 22, 21, 0.03);
 }
 .surface-outline:hover:not(:disabled)::before {
   --surface-top: #fafafb;
@@ -113,23 +113,23 @@
   --surface-bottom: #1e1e24;
 }
 
-/* Glossy 3D primary pill (All active pill, Visit site / 阅读本期观察, Accept) */
+/* Matte primary ink pill — calm editorial authority without Web-2.0 neon gloss */
 .surface-primary {
-  --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 52%);
-  --surface-top: color-mix(in srgb, var(--signal) 85%, #ffffff);
-  --surface-bottom: color-mix(in srgb, var(--signal) 90%, #001242);
-  --surface-edge-top: color-mix(in srgb, var(--signal) 52%, #ffffff);
-  --surface-edge-mid: var(--signal);
-  --surface-edge-bottom: color-mix(in srgb, var(--signal) 72%, #000000);
-  --surface-hi: rgba(255, 255, 255, 0.3);
-  --surface-shade: rgba(0, 26, 92, 0.32);
-  --surface-drop-near: color-mix(in srgb, var(--signal) 26%, transparent);
-  --surface-drop: color-mix(in srgb, var(--signal) 34%, transparent);
-  --surface-glow: color-mix(in srgb, var(--signal) 40%, transparent);
-  color: #ffffff;
+  --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 60%);
+  --surface-top: color-mix(in srgb, var(--primary) 94%, #ffffff);
+  --surface-bottom: var(--primary);
+  --surface-edge-top: var(--primary);
+  --surface-edge-mid: var(--primary);
+  --surface-edge-bottom: var(--primary);
+  --surface-hi: rgba(255, 255, 255, 0.14);
+  --surface-shade: rgba(0, 0, 0, 0.12);
+  --surface-drop-near: rgba(0, 0, 0, 0.08);
+  --surface-drop: rgba(0, 0, 0, 0.1);
+  --surface-glow: transparent;
+  color: var(--primary-foreground) !important;
 }
 .surface-primary:hover:not(:disabled)::before {
-  filter: brightness(1.05);
+  filter: brightness(1.06);
 }
 
 /* designeer.xyz Topbar 3D Mechanical Keycap (.key) — refined soft aluminum-porcelain housing */
@@ -209,16 +209,15 @@
   box-shadow: var(--layer-float-shadow);
 }
 .specimen-tile {
-  border-radius: var(--radius-tile, 20px);
-  outline: 1px solid var(--image-outline);
-  outline-offset: -1px;
-  mask-image: linear-gradient(#000, #000);
+  overflow: hidden;
+  border-radius: var(--radius-tile, 14px);
   transition:
-    transform 260ms var(--ease-spring),
-    box-shadow 260ms var(--ease-surface);
+    transform 200ms var(--ease-surface),
+    box-shadow 200ms var(--ease-surface),
+    background-color 200ms var(--ease-surface);
 }
 .specimen-tile:hover {
-  transform: translateY(-3px);
+  transform: translateY(-1.5px);
 }
 
 /* 跨源共振物理叠纸效果 (Multi-Source Resonance Stacked Deck) */
@@ -299,7 +298,7 @@
   border: 1.5px solid var(--border);
   background: linear-gradient(135deg, var(--sw-bg) 50%, var(--sw-fg) 50%);
 }
-.palette-swatch[data-p='minimal'] { --sw-bg: #ffffff; --sw-fg: #1d6ef2; }
+.palette-swatch[data-p='minimal'] { --sw-bg: #f6f5f2; --sw-fg: #181817; }
 .palette-swatch[data-p='editorial'] { --sw-bg: #faf8f4; --sw-fg: #b4341a; }
 .palette-swatch[data-p='emerald'] { --sw-bg: #0b0d11; --sw-fg: #10b981; }
 

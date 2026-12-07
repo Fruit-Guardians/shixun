@@ -1,15 +1,16 @@
 'use client';
 
 import { AlertCircle, CheckCheck, Layers } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { RefObject } from 'react';
 import { clusterFeedItems } from '#shared';
 import type { FeedCluster, FeedItem, FeedSource, StorySummary } from '#shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import type { FeedFilters, FeedState } from '../hooks/useFeed.ts';
 import { DEFAULT_FEED_FILTERS } from '../hooks/useFeed.ts';
@@ -18,7 +19,6 @@ import { matchesQuery } from '../lib/selectors.ts';
 import { analyzeFeedSpecimen, analyzeStorySpecimen } from '../lib/specimen.ts';
 import type { SpecimenGenome } from '../lib/specimen.ts';
 import { FeedSkeleton } from './EmptyState.tsx';
-import Masonry from './Masonry.tsx';
 import FeedFilterBar from './feed/FeedFilterBar.tsx';
 import type { SpeciesFilter } from './feed/FeedFilterBar.tsx';
 import FeedFooter from './feed/FeedFooter.tsx';
@@ -42,6 +42,8 @@ interface FeedViewProps {
   onMarkAllRead?: () => void;
   pinnedChannels?: ReadonlySet<string>;
   mutedChannels?: ReadonlySet<string>;
+  onTogglePinChannel?: (channelId: string) => void;
+  onToggleMuteChannel?: (channelId: string) => void;
   onClearMuted?: () => void;
   exportMdUrl?: string;
   exportJsonUrl?: string;
@@ -49,6 +51,7 @@ interface FeedViewProps {
   onCopyRss?: () => void;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  onStepSelection?: (delta: 1 | -1) => void;
   onClosePeekDrawer?: () => void;
   /** 本地尚未抓取实时信源时，用于填充 3 栏策展画廊的种子精选条目。 */
   fallbackStories?: readonly StorySummary[];
@@ -70,6 +73,18 @@ function dateBucketFor(iso: string, now: number): DateBucket {
   return '更早';
 }
 
+function useCompactViewport() {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const mql = window.matchMedia('(max-width: 1023px)');
+    const sync = () => setCompact(mql.matches);
+    sync();
+    mql.addEventListener('change', sync);
+    return () => mql.removeEventListener('change', sync);
+  }, []);
+  return compact;
+}
+
 export default function FeedView({
   feed,
   source,
@@ -87,6 +102,8 @@ export default function FeedView({
   onMarkAllRead,
   pinnedChannels,
   mutedChannels,
+  onTogglePinChannel,
+  onToggleMuteChannel,
   onClearMuted,
   exportMdUrl,
   exportJsonUrl,
@@ -94,6 +111,7 @@ export default function FeedView({
   onCopyRss,
   selectedId = null,
   onSelect,
+  onStepSelection,
   onClosePeekDrawer,
   fallbackStories,
   onOpenStory,
@@ -105,6 +123,7 @@ export default function FeedView({
   const [onlyNew, setOnlyNew] = useState(false);
   const [showMuted, setShowMuted] = useState(false);
   const [speciesFilter, setSpeciesFilter] = useState<SpeciesFilter>(null);
+  const compactViewport = useCompactViewport();
 
   const now = feed.loadedAt;
   const loaded = feed.status === 'ready' || (feed.status === 'loading' && feed.items.length > 0);
@@ -132,7 +151,6 @@ export default function FeedView({
 
   const fallbackEntries = useMemo(() => {
     if (!fallbackStories || fallbackStories.length === 0) return [];
-    // 实时信源为空时，搜索框直接在日报条目里本地筛选，不然一输入就只剩空态。
     const pool = activeFilters.query.trim() ? fallbackStories.filter((story) => matchesQuery(story, activeFilters.query)) : fallbackStories.slice(0, 18);
     const analyzed = pool.map((story) => ({ story, genome: analyzeStorySpecimen(story) }));
     if (!speciesFilter) return analyzed.slice(0, 15);
@@ -154,6 +172,9 @@ export default function FeedView({
 
   const selectedEntry = selectedId ? (visibleEntries.find(({ item }) => item.id === selectedId) ?? null) : null;
   const selectedItem = selectedEntry?.item ?? null;
+  const desktopSplitOpen = Boolean(selectedEntry && !compactViewport);
+  const mobileDrawerOpen = Boolean(selectedEntry && compactViewport && onClosePeekDrawer);
+
   const activeChannelName = activeFilters.channel
     ? (feed.channels.find((c) => c.id === activeFilters.channel)?.name ?? activeFilters.channel)
     : null;
@@ -169,7 +190,6 @@ export default function FeedView({
     !activeFilters.channel &&
     !activeFilters.severity &&
     feed.items.length === 0 &&
-    // 只有信源确实还没抓取过才降级到日报条目；已有实时数据但搜不到时应如实显示空态。
     feed.channels.every((c) => c.lastRunAt === null);
 
   const cardProps = ({ item, genome }: { item: FeedCluster; genome: SpecimenGenome }) => ({
@@ -178,16 +198,69 @@ export default function FeedView({
     now,
     isNew: Boolean(lastVisitAt && item.publishedAt > lastVisitAt),
     isPinned: Boolean(pinned?.has(item.channel)),
+    isMuted: Boolean(muted?.has(item.channel)),
     isSelected: selectedItem?.id === item.id,
     saved: Boolean(savedIds?.has(item.id)),
-    onSelect,
+    onSelect: onSelect ? (id: string) => onSelect(selectedItem?.id === id && desktopSplitOpen && onClosePeekDrawer ? '' : id) : undefined,
     onToggleSave,
     onSelectChannel: onFilters ? (channelId: string) => updateFilter({ channel: channelId, source: null, preset: 'all' }) : undefined,
+    onTogglePinChannel,
+    onToggleMuteChannel,
   });
+
+  const streamContent = (
+    <div className="min-w-0 space-y-5">
+      {grouped.length > 0 && (
+        <div className="space-y-7">
+          {grouped.map(([bucket, entries], groupIdx) => (
+            <section key={bucket} className="space-y-3.5">
+              {(grouped.length > 1 || groupIdx > 0 || bucket === '今天') && (
+                <div className="sr-only">
+                  <h2>{bucket}</h2>
+                </div>
+              )}
+              {grouped.length > 1 && (
+                <div className="flex items-center gap-2.5 pt-1">
+                  <span className="text-xs font-medium text-muted-foreground">{bucket}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground/70">{entries.length}</span>
+                  <div className="h-px flex-1 border-t border-dashed border-[var(--line-strong)]" />
+                </div>
+              )}
+              {density === 'list' ? (
+                <div className="layer-card overflow-hidden rounded-[16px]">
+                  {entries.map((entry) => (
+                    <FeedSignalRow key={entry.item.id} {...cardProps(entry)} />
+                  ))}
+                </div>
+              ) : (
+                <div
+                  className={cn(
+                    'grid grid-cols-1 items-stretch gap-4 md:grid-cols-2',
+                    desktopSplitOpen ? 'xl:grid-cols-2' : 'xl:grid-cols-3',
+                  )}
+                >
+                  {entries.map((entry) => (
+                    <FeedSignalCard key={entry.item.id} {...cardProps(entry)} />
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {feed.nextCursor && (
+        <div className="flex justify-center pt-2">
+          <Button variant="outline" size="sm" className="px-6" onClick={onLoadMore} disabled={feed.loadingMore}>
+            {feed.loadingMore ? '读取中…' : '加载更早的条目'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className={cn('feed-workspace space-y-4', selectedItem && 'has-peek')}>
-      {/* 紧凑页头：一行标题 + 一行说明，把首屏让给内容。 */}
       <header className="pt-2">
         <h1 className="font-[family-name:var(--display)] text-[20px] leading-tight font-semibold tracking-[-0.02em] text-foreground">发现信号</h1>
         <p className="mt-1 text-[13px] leading-[1.6] text-muted-foreground">
@@ -198,6 +271,8 @@ export default function FeedView({
       <FeedFilterBar
         source={source}
         filters={activeFilters}
+        channels={feed.channels}
+        pinnedChannels={pinned}
         speciesFilter={speciesFilter}
         onSpeciesFilter={setSpeciesFilter}
         onFilter={updateFilter}
@@ -208,7 +283,6 @@ export default function FeedView({
         onDensity={onDensity}
       />
 
-      {/* 条目统计与常用操作：放在列表正上方，而不是页面最底部。 */}
       {feed.items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span className="mr-1">
@@ -254,7 +328,6 @@ export default function FeedView({
               标为已读
             </button>
           )}
-
         </div>
       )}
 
@@ -288,21 +361,21 @@ export default function FeedView({
 
       {feed.status === 'loading' && feed.items.length === 0 && <FeedSkeleton />}
 
-      {/* Empty live feed handling: render Species Specimen Gallery from fallbackStories when available */}
       {loaded && visibleEntries.length === 0 && (
         <>
           {canShowFallback && fallbackEntries.length > 0 && onOpenStory ? (
             density === 'list' ? (
-              <div className="layer-card overflow-hidden rounded-[20px]">
+              <div className="layer-card overflow-hidden rounded-[16px]">
                 {fallbackEntries.map(({ story, genome }) => (
                   <StorySignalRow key={story.id} story={story} genome={genome} onOpen={onOpenStory} />
                 ))}
               </div>
             ) : (
-              <Masonry
-                items={fallbackEntries}
-                renderItem={({ story, genome }) => <StorySignalCard key={story.id} story={story} genome={genome} onOpen={onOpenStory} />}
-              />
+              <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {fallbackEntries.map(({ story, genome }) => (
+                  <StorySignalCard key={story.id} story={story} genome={genome} onOpen={onOpenStory} />
+                ))}
+              </div>
             )
           ) : (
             <div className="layer-well rounded-[20px] py-16 text-center">
@@ -339,43 +412,36 @@ export default function FeedView({
         </>
       )}
 
-      {/* 3-Column Masonry Species Specimen Gallery */}
-      {grouped.length > 0 && (
-        <div className="space-y-7">
-          {grouped.map(([bucket, entries], groupIdx) => (
-            <section key={bucket} className="space-y-3.5">
-              {(grouped.length > 1 || groupIdx > 0 || bucket === '今天') && (
-                <div className="sr-only">
-                  <h2>{bucket}</h2>
-                </div>
-              )}
-              {grouped.length > 1 && (
-                <div className="flex items-center gap-2.5 pt-1">
-                  <span className="text-xs font-medium text-muted-foreground">{bucket}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground/70">{entries.length}</span>
-                  <div className="h-px flex-1 border-t border-dashed border-[var(--line-strong)]" />
-                </div>
-              )}
-              {density === 'list' ? (
-                <div className="layer-card overflow-hidden rounded-[20px]">
-                  {entries.map((entry) => (
-                    <FeedSignalRow key={entry.item.id} {...cardProps(entry)} />
-                  ))}
-                </div>
-              ) : (
-                <Masonry items={entries} renderItem={(entry) => <FeedSignalCard key={entry.item.id} {...cardProps(entry)} />} />
-              )}
-            </section>
-          ))}
-        </div>
-      )}
-
-      {feed.nextCursor && (
-        <div className="flex justify-center pt-2">
-          <Button variant="outline" size="sm" className="px-6" onClick={onLoadMore} disabled={feed.loadingMore}>
-            {feed.loadingMore ? '读取中…' : '加载更早的条目'}
-          </Button>
-        </div>
+      {/* 桌面端（>=1024px）：选中条目时切换为 ResizablePanel 主从常驻分栏，j/k 连续检视不遮挡卡片流 */}
+      {desktopSplitOpen && selectedEntry ? (
+        <ResizablePanelGroup orientation="horizontal" className="items-start">
+          <ResizablePanel defaultSize="63%" minSize="45%" className="pr-3">
+            {streamContent}
+          </ResizablePanel>
+          <ResizableHandle withHandle className="mx-0.5 self-stretch bg-transparent after:bg-border/60" />
+          <ResizablePanel defaultSize="37%" minSize="27%" maxSize="52%" className="pl-3">
+            <aside aria-label="快速预览" className="sticky top-[68px]">
+              <Card className="overflow-hidden rounded-[20px] py-0 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.08)]">
+                <ScrollArea className="max-h-[calc(100dvh-92px)] [&>div]:!block">
+                  <CardContent className="p-5">
+                    <QuickPeekBody
+                      item={selectedEntry.item}
+                      genome={selectedEntry.genome}
+                      now={now}
+                      saved={Boolean(savedIds?.has(selectedEntry.item.id))}
+                      onToggleSave={onToggleSave}
+                      onSelectChannel={onFilters ? (channelId) => updateFilter({ channel: channelId, source: null, preset: 'all' }) : undefined}
+                      onStep={onStepSelection}
+                      onClose={onClosePeekDrawer}
+                    />
+                  </CardContent>
+                </ScrollArea>
+              </Card>
+            </aside>
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      ) : (
+        streamContent
       )}
 
       <FeedFooter
@@ -392,16 +458,16 @@ export default function FeedView({
         refreshingAll={refreshingAll}
       />
 
-      {/* Quick Peek Sheet：由 selectedEntry 单一状态原子驱动，杜绝抽屉与选中态漂移 */}
-      {onClosePeekDrawer ? (
-        <Sheet open={Boolean(selectedEntry)} onOpenChange={(open) => !open && onClosePeekDrawer()}>
+      {/* 移动端与平板（<1024px）：使用物理手势驱动的 Vaul Drawer 底抽屉 */}
+      {onClosePeekDrawer && compactViewport && (
+        <Drawer open={mobileDrawerOpen} onOpenChange={(open) => !open && onClosePeekDrawer()}>
           {selectedEntry && (
-            <SheetContent side="right" className="w-full sm:max-w-md">
-              <SheetHeader className="sr-only">
-                <SheetTitle>{selectedEntry.item.title}</SheetTitle>
-                <SheetDescription>信源条目快速预览</SheetDescription>
-              </SheetHeader>
-              <ScrollArea className="h-full px-5 py-6">
+            <DrawerContent className="max-h-[85dvh] rounded-t-[22px]">
+              <DrawerHeader className="sr-only">
+                <DrawerTitle>{selectedEntry.item.title}</DrawerTitle>
+                <DrawerDescription>信源条目快速预览</DrawerDescription>
+              </DrawerHeader>
+              <div className="overflow-y-auto px-5 pt-3 pb-7">
                 <QuickPeekBody
                   item={selectedEntry.item}
                   genome={selectedEntry.genome}
@@ -416,28 +482,13 @@ export default function FeedView({
                         }
                       : undefined
                   }
+                  onStep={onStepSelection}
+                  onClose={onClosePeekDrawer}
                 />
-              </ScrollArea>
-            </SheetContent>
+              </div>
+            </DrawerContent>
           )}
-        </Sheet>
-      ) : (
-        selectedEntry && (
-          <aside aria-label="快速预览">
-            <Card className="rounded-[20px]">
-              <CardContent className="p-5">
-                <QuickPeekBody
-                  item={selectedEntry.item}
-                  genome={selectedEntry.genome}
-                  now={now}
-                  saved={Boolean(savedIds?.has(selectedEntry.item.id))}
-                  onToggleSave={onToggleSave}
-                  onSelectChannel={onFilters ? (channelId) => updateFilter({ channel: channelId, source: null, preset: 'all' }) : undefined}
-                />
-              </CardContent>
-            </Card>
-          </aside>
-        )
+        </Drawer>
       )}
     </div>
   );

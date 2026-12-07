@@ -7,9 +7,11 @@ import type { Category, ReportSummary } from '#shared';
 import { Input } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { topicLabel } from '../lib/labels.ts';
 import type { Density } from '../lib/preferences.ts';
+import ArchiveCalendar from './ArchiveCalendar.tsx';
 
 interface ToolbarProps {
   title: string;
@@ -56,30 +58,41 @@ export function Toolbar({ title, count, density, query, refreshing, searchRef, o
           )}
         </div>
 
-        <div className="layer-well hidden h-8 items-center gap-0.5 rounded-full p-1 sm:inline-flex" role="group" aria-label="阅读布局">
-          <button
-            aria-label="卡片布局"
+        <ToggleGroup
+          type="single"
+          value={density}
+          onValueChange={(next) => next && onDensity(next as Density)}
+          aria-label="阅读布局"
+          spacing={1}
+          className="layer-well hidden h-8 rounded-full p-1 sm:inline-flex"
+        >
+          <ToggleGroupItem
+            value="grid"
             aria-pressed={density === 'grid'}
+            aria-label="卡片布局"
             className={cn(
-              'inline-flex size-6.5 items-center justify-center rounded-full transition-colors',
-              density === 'grid' ? 'surface surface-outline text-foreground' : 'text-muted-foreground hover:text-foreground',
+              'inline-flex !size-6.5 items-center justify-center !rounded-full !px-0 transition-colors',
+              density === 'grid'
+                ? 'surface surface-outline !bg-transparent text-foreground'
+                : '!bg-transparent text-muted-foreground hover:text-foreground',
             )}
-            onClick={() => onDensity('grid')}
           >
             <LayoutGrid className="size-3.5" />
-          </button>
-          <button
-            aria-label="列表布局"
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="list"
             aria-pressed={density === 'list'}
+            aria-label="列表布局"
             className={cn(
-              'inline-flex size-6.5 items-center justify-center rounded-full transition-colors',
-              density === 'list' ? 'surface surface-outline text-foreground' : 'text-muted-foreground hover:text-foreground',
+              'inline-flex !size-6.5 items-center justify-center !rounded-full !px-0 transition-colors',
+              density === 'list'
+                ? 'surface surface-outline !bg-transparent text-foreground'
+                : '!bg-transparent text-muted-foreground hover:text-foreground',
             )}
-            onClick={() => onDensity('list')}
           >
             <List className="size-3.5" />
-          </button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroup>
 
         <button
           className="surface surface-outline inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-45"
@@ -102,41 +115,53 @@ interface FilterRowProps {
 }
 
 export function FilterRow({ category, counts, onCategory, editions }: FilterRowProps) {
+  const visibleCategories = counts
+    ? CATEGORIES.filter((c) => c === '全部' || c === category || (counts[c] ?? 0) > 0)
+    : CATEGORIES;
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        {CATEGORIES.map((c) => {
+        {visibleCategories.map((c) => {
           const active = category === c;
           return (
             <button
               key={c}
               className={cn(
                 'surface inline-flex h-[30px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium',
-                active ? 'surface-primary text-white' : 'surface-outline text-muted-foreground hover:text-foreground',
+                active ? 'surface-primary' : 'surface-outline text-muted-foreground hover:text-foreground',
               )}
               aria-pressed={active}
               onClick={() => onCategory(c)}
             >
               {c}
-              {counts && <span className="font-mono text-[10.5px] opacity-75">{counts[c] ?? 0}</span>}
+              {counts && <span className="font-mono text-[10.5px] opacity-70 tabular-nums">{counts[c] ?? 0}</span>}
             </button>
           );
         })}
       </div>
 
       {editions && editions.reports.length > 0 && (
-        <Select value={editions.activeId} onValueChange={editions.onChange}>
-          <SelectTrigger size="sm" className="h-[31px] w-auto gap-2 px-3.5 text-[13px]" aria-label="选择日报">
-            <SelectValue placeholder="选择日报" />
-          </SelectTrigger>
-          <SelectContent align="end">
-            {editions.reports.map((r) => (
-              <SelectItem key={r.id} value={r.id}>
-                {r.date} · {topicLabel(r.topic)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-1.5">
+          <ArchiveCalendar
+            reports={editions.reports}
+            activeReportId={editions.activeId}
+            onSelectReport={editions.onChange}
+            label="日历"
+          />
+          <Select value={editions.activeId} onValueChange={editions.onChange}>
+            <SelectTrigger size="sm" className="h-[31px] w-auto gap-2 px-3.5 text-[13px]" aria-label="选择日报">
+              <SelectValue placeholder="选择日报" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {editions.reports.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.date} · {topicLabel(r.topic)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       )}
     </div>
   );

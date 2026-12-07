@@ -9,14 +9,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { FEED_SOURCE_CODES, FEED_SOURCE_COLORS, FEED_SOURCE_LABELS, SEVERITY_LABELS } from '../lib/labels.ts';
+import { FEED_SOURCE_CODES, FEED_SOURCE_LABELS, SEVERITY_LABELS } from '../lib/labels.ts';
 import type { Density } from '../lib/preferences.ts';
 import type { BrowseModel } from '../lib/selectors.ts';
 import type { BrowseState } from '../state/browse.ts';
 import ArchiveList from './ArchiveList.tsx';
 import { EmptyResults } from './EmptyState.tsx';
 import { Hero } from './Hero.tsx';
-import Masonry from './Masonry.tsx';
 import StoryCard from './StoryCard.tsx';
 import { FilterRow, Toolbar } from './Toolbar.tsx';
 
@@ -91,6 +90,7 @@ export default function BrowseView({
       query={query}
       saved={saved.has(story.id)}
       listMode={density === 'list'}
+      showEditionMeta={searching || view === 'saved'}
       onToggleSave={onToggleSave}
       onOpen={onOpenReport}
     />
@@ -111,23 +111,23 @@ export default function BrowseView({
       )}
 
       {view === 'archive' && (
-        <header className="mx-auto max-w-xl pt-3 pb-1 text-center">
-          <h1 className="text-[22px] leading-[1.32] font-semibold tracking-[-0.025em] text-foreground sm:text-[26px]">
-            让每天的发现，留下来。
+        <header className="pt-2">
+          <h1 className="font-[family-name:var(--display)] text-[20px] leading-tight font-semibold tracking-[-0.02em] text-foreground">
+            日报归档
           </h1>
-          <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted-foreground">
-            共 {reports.length} 份日报，按内容日期归档。新增文件导入后将出现在这里。
+          <p className="mt-1 text-[13px] leading-[1.6] text-muted-foreground">
+            共收录 <strong className="font-mono font-semibold text-foreground">{reports.length}</strong> 份简报，按内容日期与专题原样归档，支持历史版本逐行回溯。
           </p>
         </header>
       )}
 
       {view === 'saved' && (
-        <header className="mx-auto max-w-xl pt-3 pb-1 text-center">
-          <h1 className="text-[22px] leading-[1.32] font-semibold tracking-[-0.025em] text-foreground sm:text-[26px]">
-            好内容，留一点时间再读。
+        <header className="pt-2">
+          <h1 className="font-[family-name:var(--display)] text-[20px] leading-tight font-semibold tracking-[-0.02em] text-foreground">
+            稍后阅读
           </h1>
-          <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted-foreground">
-            已保存 {totalSaved} 条（信源 {savedFeeds.length} · 日报动态 {saved.size}）· 收藏仅保存在当前浏览器。
+          <p className="mt-1 text-[13px] leading-[1.6] text-muted-foreground">
+            已在本机保存 <strong className="font-mono font-semibold text-foreground">{totalSaved}</strong> 条（一手信源 {savedFeeds.length} · 简报动态 {saved.size}），离线留存在当前浏览器。
           </p>
         </header>
       )}
@@ -193,16 +193,12 @@ export default function BrowseView({
         savedFeeds.length === 0 ? (
           <EmptyResults saved emptySaved onReset={onNavigateToday ?? onClearFilters} />
         ) : (
-          <Card className="overflow-hidden rounded-[20px] py-0">
+          <Card className="overflow-hidden rounded-[16px] py-0">
             <div className="divide-y divide-dashed divide-[var(--line-strong)]">
               {savedFeeds.map((item) => (
                 <article className="flex items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[var(--wash)]" key={item.id}>
                   <span
-                    className="mt-0.5 inline-flex h-5 min-w-11 shrink-0 items-center justify-center rounded-full px-2 font-mono text-[10px] font-semibold"
-                    style={{
-                      color: FEED_SOURCE_COLORS[item.source],
-                      backgroundColor: `color-mix(in srgb, ${FEED_SOURCE_COLORS[item.source]} 12%, transparent)`,
-                    }}
+                    className="mt-0.5 inline-flex h-5 min-w-11 shrink-0 items-center justify-center rounded-[4px] bg-[var(--wash)] px-2 font-mono text-[10px] font-medium text-muted-foreground"
                     title={FEED_SOURCE_LABELS[item.source]}
                   >
                     {FEED_SOURCE_CODES[item.source]}
@@ -263,12 +259,13 @@ export default function BrowseView({
       ) : (
         <>
           {density === 'list' ? (
-            <div className="layer-card overflow-hidden rounded-[20px]">
+            <div className="layer-card overflow-hidden rounded-[16px]">
               {filtered.map((story, i) => renderStory(story, i))}
             </div>
           ) : (
-            // StoryCard 自带 mb-4，这里列内不再额外加纵向间距。
-            <Masonry items={filtered} renderItem={renderStory} columnGapClassName="gap-x-5" rowGapClassName="gap-y-0" />
+            <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((story, i) => renderStory(story, i))}
+            </div>
           )}
           {filtered.length === 0 && (
             <EmptyResults

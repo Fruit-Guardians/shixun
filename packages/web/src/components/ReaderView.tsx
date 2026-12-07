@@ -1,29 +1,31 @@
 'use client';
 
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, Check, Copy } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { CATEGORIES, sectionsFor } from '#shared';
-import type { Category, ReportSummary } from '#shared';
+import type { Category, FeedItem, ReportSummary } from '#shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useLocalStore } from '../hooks/useLocalStore.ts';
 import type { ReportText } from '../hooks/useReportText.ts';
 import { useReadingProgress } from '../hooks/useScroll.ts';
-import { formatCount, readMinutes, tocLabel } from '../lib/format.ts';
+import { readMinutes, tocLabel } from '../lib/format.ts';
 import { topicLabel } from '../lib/labels.ts';
 import { parseMarkdown } from '../lib/markdown.ts';
 import { inlinePlainText } from '../lib/markdown-briefing.ts';
 import { readerPrefsStore } from '../lib/preferences.ts';
 import { ReaderSkeleton } from './EmptyState.tsx';
 import Markdown from './Markdown.tsx';
+import RawMarkdownViewer from './reader/RawMarkdownViewer.tsx';
 import { ReaderMobileToc, ReaderSpineToc } from './reader/ReaderSpineToc.tsx';
-import { READER_QUIET_BTN, ReaderToolbar } from './reader/ReaderToolbar.tsx';
+import { ReaderToolbar } from './reader/ReaderToolbar.tsx';
 import type { ReaderMode } from './reader/ReaderToolbar.tsx';
 
 interface ReaderViewProps {
   report: ReportSummary;
+  allReports?: readonly ReportSummary[];
+  feedItems?: readonly FeedItem[];
   text: ReportText;
   downloadUrl: string;
   onBack: () => void;
@@ -38,6 +40,8 @@ interface ReaderViewProps {
 
 export default function ReaderView({
   report,
+  allReports,
+  feedItems,
   text,
   downloadUrl,
   onBack,
@@ -55,7 +59,6 @@ export default function ReaderView({
   const sections = useMemo(() => sectionsFor(raw), [raw]);
   const prefs = useLocalStore(readerPrefsStore);
   const [mode, setMode] = useState<ReaderMode>('formatted');
-  const [rawCopied, setRawCopied] = useState(false);
   const [focusState, setFocusState] = useState<{ reportId: string; category: Category | null }>({
     reportId: report.id,
     category: null,
@@ -93,17 +96,6 @@ export default function ReaderView({
     return plainH1 && plainH1 !== report.title ? plainH1 : null;
   }, [raw, report.title]);
 
-  const rawLines = useMemo(() => (mode === 'raw' && raw ? raw.replace(/\r\n/g, '\n').split('\n') : []), [mode, raw]);
-
-  const copyRawMarkdown = () => {
-    if (!raw) return;
-    navigator.clipboard?.writeText(raw).then(() => {
-      setRawCopied(true);
-      toast('原文已复制');
-      setTimeout(() => setRawCopied(false), 1800);
-    });
-  };
-
   return (
     <div className="mx-auto max-w-[980px] pt-1 pb-16">
       <div className="reading-progress" ref={bar} aria-hidden="true" />
@@ -114,6 +106,8 @@ export default function ReaderView({
         onModeChange={setMode}
         prefs={prefs}
         reportId={report.id}
+        allReports={allReports}
+        onSelectReport={onSelectReport}
         downloadUrl={downloadUrl}
         onBack={onBack}
         onCopyLink={onCopyLink}
@@ -121,7 +115,13 @@ export default function ReaderView({
       />
 
       {text.status === 'ready' && mode === 'formatted' && sections.length > 0 && (
-        <ReaderMobileToc sections={sections} activeSection={activeSection} />
+        <ReaderMobileToc
+          sections={sections}
+          stories={report.stories}
+          activeSection={activeSection}
+          activeStory={activeStory}
+          progressPercent={progressPercent}
+        />
       )}
 
       <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,680px)_200px] lg:justify-between">
@@ -212,27 +212,7 @@ export default function ReaderView({
 
           {text.status === 'ready' ? (
             mode === 'raw' ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-dashed border-[var(--line-strong)] pb-2.5">
-                  <span className="font-mono text-[11.5px] text-muted-foreground tabular-nums">
-                    {report.date}.md · {rawLines.length} 行 · {formatCount(report.chars)} 字符
-                  </span>
-                  <button type="button" onClick={copyRawMarkdown} className={READER_QUIET_BTN}>
-                    {rawCopied ? <Check className="size-3 text-foreground" /> : <Copy className="size-3" />}
-                    <span>{rawCopied ? '已复制' : '复制原文'}</span>
-                  </button>
-                </div>
-                <div className="overflow-x-auto py-2 font-mono text-[12.5px] leading-[1.78]">
-                  <ol className="space-y-0.5">
-                    {rawLines.map((line, idx) => (
-                      <li key={idx} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4">
-                        <span className="text-right text-[11px] text-muted-foreground/45 tabular-nums select-none">{idx + 1}</span>
-                        <span className="whitespace-pre-wrap break-words text-foreground/88">{line || '\u00A0'}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </div>
+              <RawMarkdownViewer date={report.date} chars={report.chars} raw={raw} />
             ) : (
               <>
                 <Markdown
@@ -245,6 +225,7 @@ export default function ReaderView({
                   onToggleSaveStory={onToggleSaveStory}
                   focusCategory={focusCategory}
                   storyTagsByIndex={storyTagsByIndex}
+                  feedItems={feedItems}
                 />
                 <div className="mt-14 border-t border-foreground/12 pt-8 text-center font-mono text-[11px] tracking-[0.24em] text-muted-foreground/65">
                   — 全文完 —

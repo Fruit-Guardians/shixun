@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRight, Bookmark, MessageSquare } from 'lucide-react';
+import { ArrowUpRight, Bookmark, ChevronDown, ChevronUp, MessageSquare, X } from 'lucide-react';
 import type { FeedCluster, FeedItem } from '#shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { SIGNAL_SPECIES_META } from '../../lib/specimen.ts';
 import type { SpecimenGenome } from '../../lib/specimen.ts';
 import { CopyRepoButton, CvssLedGauge, scoreLabel } from './SignalCard.tsx';
 
-/** 快速预览：点击卡片或按 j/k 后在右侧抽屉里展示条目详情。 */
+/** 快速预览：点击卡片或按 j/k 后在桌面分栏或移动底抽屉里展示条目详情。 */
 export function QuickPeekBody({
   item,
   genome,
@@ -20,6 +20,8 @@ export function QuickPeekBody({
   saved,
   onToggleSave,
   onSelectChannel,
+  onStep,
+  onClose,
 }: {
   item: FeedCluster;
   genome: SpecimenGenome;
@@ -27,30 +29,72 @@ export function QuickPeekBody({
   saved: boolean;
   onToggleSave?: (item: FeedItem) => void;
   onSelectChannel?: (channelId: string) => void;
+  onStep?: (delta: 1 | -1) => void;
+  onClose?: () => void;
 }) {
   const score = scoreLabel(item);
   const speciesMeta = SIGNAL_SPECIES_META[genome.species];
   return (
     <div className="flex h-full flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span
-          className="inline-flex h-5 items-center rounded-full px-2 font-mono text-[10.5px] font-semibold"
-          style={{
-            color: FEED_SOURCE_COLORS[item.source],
-            backgroundColor: `color-mix(in srgb, ${FEED_SOURCE_COLORS[item.source]} 12%, transparent)`,
-          }}
-        >
-          {FEED_SOURCE_CODES[item.source]}
-        </span>
-        <span className="rounded-full bg-[var(--wash)] px-2 py-0.5 font-mono text-[10px] font-medium text-foreground/80">
-          {speciesMeta.code} · {speciesMeta.shortLabel}
-        </span>
-        {onSelectChannel ? (
-          <button className="font-medium text-foreground/85 hover:text-[var(--signal)] hover:underline" onClick={() => onSelectChannel(item.channel)}>
-            {item.channelName}
-          </button>
-        ) : (
-          <span className="font-medium text-foreground/85">{item.channelName}</span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span
+            className="inline-flex h-5 items-center rounded-full px-2 font-mono text-[10.5px] font-semibold"
+            style={{
+              color: FEED_SOURCE_COLORS[item.source],
+              backgroundColor: `color-mix(in srgb, ${FEED_SOURCE_COLORS[item.source]} 12%, transparent)`,
+            }}
+          >
+            {FEED_SOURCE_CODES[item.source]}
+          </span>
+          <span className="rounded-full bg-[var(--wash)] px-2 py-0.5 font-mono text-[10px] font-medium text-foreground/80">
+            {speciesMeta.code} · {speciesMeta.shortLabel}
+          </span>
+          {onSelectChannel ? (
+            <button className="font-medium text-foreground/85 hover:text-[var(--signal)] hover:underline" onClick={() => onSelectChannel(item.channel)}>
+              {item.channelName}
+            </button>
+          ) : (
+            <span className="font-medium text-foreground/85">{item.channelName}</span>
+          )}
+        </div>
+
+        {(onStep || onClose) && (
+          <div className="flex shrink-0 items-center gap-1">
+            {onStep && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onStep(-1)}
+                  aria-label="上一条信号 (k)"
+                  title="上一条信号 (k)"
+                  className="surface surface-outline grid size-6 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronUp className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStep(1)}
+                  aria-label="下一条信号 (j)"
+                  title="下一条信号 (j)"
+                  className="surface surface-outline grid size-6 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronDown className="size-3.5" />
+                </button>
+              </>
+            )}
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="收起预览栏"
+                title="收起预览栏 (Esc)"
+                className="surface surface-outline grid size-6 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -151,7 +195,10 @@ export function QuickPeekBody({
         </>
       )}
 
-      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed border-[var(--line-strong)] pt-3 font-mono text-[11px] text-muted-foreground" aria-hidden="true">
+      <div
+        className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed border-[var(--line-strong)] pt-3 font-mono text-[11px] text-muted-foreground"
+        aria-hidden="true"
+      >
         <span className="inline-flex items-center gap-1">
           <Kbd>j</Kbd>/<Kbd>k</Kbd> 切换
         </span>
@@ -162,7 +209,7 @@ export function QuickPeekBody({
           <Kbd>s</Kbd> 收藏
         </span>
         <span className="inline-flex items-center gap-1">
-          <Kbd>r</Kbd> 刷新
+          <Kbd>Esc</Kbd> 收起
         </span>
       </div>
     </div>

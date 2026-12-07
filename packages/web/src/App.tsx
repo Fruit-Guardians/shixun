@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
-import type { Category, FeedItem, FeedPreset, FeedSource, ImportRequest, IngestResult } from '#shared';
+import type { Category, FeedPreset, FeedSource, ImportRequest, IngestResult } from '#shared';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { createApiClient, errorMessage } from './api/client.ts';
+import { createApiClient } from './api/client.ts';
 import type { ApiClient } from './api/client.ts';
 import BrowseView from './components/BrowseView.tsx';
 import CommandPalette from './components/CommandPalette.tsx';
@@ -20,9 +20,8 @@ import { BackToTop } from './components/Toast.tsx';
 import Topbar from './components/Topbar.tsx';
 import VersionsDialog from './components/VersionsDialog.tsx';
 import { useArchive } from './hooks/useArchive.ts';
-import { DEFAULT_FEED_FILTERS, toFeedQueryOptions, useFeed } from './hooks/useFeed.ts';
-import type { FeedFilters, InitialFeed } from './hooks/useFeed.ts';
-import { useFeedChannels } from './hooks/useFeedChannels.ts';
+import type { InitialFeed } from './hooks/useFeed.ts';
+import { useFeedWorkspace } from './hooks/useFeedWorkspace.ts';
 import { useLocalStore } from './hooks/useLocalStore.ts';
 import { useReportRoute } from './hooks/useReportRoute.ts';
 import { useReportText } from './hooks/useReportText.ts';
@@ -34,16 +33,10 @@ import { usePalette, useTheme } from './hooks/useTheme.ts';
 import { useUrlStateSync } from './hooks/useUrlStateSync.ts';
 import {
   channelPrefsStore,
-  clearAllMutedChannels,
   densityStore,
   feedVisitStore,
-  markFeedVisited,
-  removeSavedFeedItem,
   savedFeedStore,
   savedStore,
-  toggleMutedChannel,
-  togglePinnedChannel,
-  toggleSavedFeedItem,
   toggleSavedStory,
 } from './lib/preferences.ts';
 import type { Density } from './lib/preferences.ts';
@@ -54,6 +47,7 @@ import { browseReducer, initialBrowse } from './state/browse.ts';
 import type { View } from './state/browse.ts';
 import './styles/surfaces.css';
 import './styles/markdown.css';
+import './styles/markdown-blocks.css';
 
 const defaultApi = createApiClient();
 
@@ -105,30 +99,11 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
   const reading = readingIdx >= 0 ? archive.reports[readingIdx] : undefined;
   const prevReport = readingIdx > 0 ? archive.reports[readingIdx - 1] : undefined;
   const nextReport = readingIdx >= 0 ? archive.reports[readingIdx + 1] : undefined;
-
-  const [feedFilters, setFeedFilters] = useState<FeedFilters>(DEFAULT_FEED_FILTERS);
-  const inFeedView = browse.view === 'feed' && !reading;
-  const feed = useFeed(api, inFeedView, feedFilters, initialFeed);
-  const [selectedFeedId, setSelectedFeedId] = useState<string | null>(null);
-  const [feedRefreshing, setFeedRefreshing] = useState(false);
-  const [refreshingChannelId, setRefreshingChannelId] = useState<string | null>(null);
-  const sources = useFeedChannels(api, browse.view === 'sources' && !reading);
   const readingText = useReportText(api, reading);
-
-  const hydrateView = useCallback((view: View) => dispatch({ type: 'navigate', view }), []);
-  useUrlStateSync(browse.view, feedFilters, hydrateView, setFeedFilters);
-
-  useEffect(syncThemeColor, [theme, palette]);
-
-  const effectiveSelectedFeedId = useMemo(() => {
-    if (!selectedFeedId) return null;
-    return feed.items.some((item) => item.id === selectedFeedId) ? selectedFeedId : null;
-  }, [feed.items, selectedFeedId]);
 
   const leaveReader = useCallback(() => {
     closeReport();
     setMobileNav(false);
-    setSelectedFeedId(null);
     scrollTo({ top: 0, behavior: 'smooth' });
   }, [closeReport]);
 
@@ -140,55 +115,45 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
     [leaveReader],
   );
 
-  const toggleSaveFeed = useCallback(
-    (item: FeedItem) => {
-      const { added, persisted } = toggleSavedFeedItem(savedFeeds, item);
-      toast(persisted ? (added ? '已收藏到本机稍后阅读' : '已从稍后阅读移除') : '当前浏览器未保存收藏，关闭页面后会丢失。');
+  const feedWs = useFeedWorkspace({
+    api,
+    view: browse.view,
+    reading: Boolean(reading),
+    initialFeed,
+    savedFeeds,
+    channelPrefs,
+    onNavigate: navigate,
+  });
+
+  const hydrateView = useCallback((view: View) => dispatch({ type: 'navigate', view }), []);
+  useUrlStateSync(browse.view, feedWs.feedFilters, hydrateView, feedWs.setFeedFilters);
+  useEffect(syncThemeColor, [theme, palette]);
+
+  const { selectFeedItem } = feedWs;
+  const handleNavigate = useCallback(
+    (view: View) => {
+      selectFeedItem(null);
+      navigate(view);
     },
-    [savedFeeds],
+    [selectFeedItem, navigate],
   );
-
-  const { reload: reloadFeed } = feed;
-
-  const stepFeedSelection = useCallback(
-    (delta: 1 | -1) => {
-      if (!inFeedView || feed.items.length === 0) return;
-      const idx = feed.items.findIndex((item) => item.id === effectiveSelectedFeedId);
-      const nextIdx = idx < 0 ? 0 : Math.max(0, Math.min(feed.items.length - 1, idx + delta));
-      const nextItem = feed.items[nextIdx];
-      if (nextItem) setSelectedFeedId(nextItem.id);
-    },
-    [inFeedView, feed.items, effectiveSelectedFeedId],
-  );
-
-  const openSelectedFeedItem = useCallback(() => {
-    if (!inFeedView) return;
-    const item = feed.items.find((x) => x.id === effectiveSelectedFeedId) ?? feed.items[0];
-    if (item) window.open(item.url, '_blank', 'noopener,noreferrer');
-  }, [inFeedView, effectiveSelectedFeedId, feed.items]);
-
-  const toggleSaveSelectedFeedItem = useCallback(() => {
-    if (!inFeedView) return;
-    const item = feed.items.find((x) => x.id === effectiveSelectedFeedId) ?? feed.items[0];
-    if (item) toggleSaveFeed(item);
-  }, [inFeedView, effectiveSelectedFeedId, feed.items, toggleSaveFeed]);
 
   useShortcuts({
     onCommand: useCallback(() => setModal((m) => (m === 'command' ? null : 'command')), []),
     onSearch: useCallback(() => {
-      const target = inFeedView ? feedSearchRef : searchRef;
+      const target = feedWs.inFeedView ? feedSearchRef : searchRef;
       setTimeout(() => target.current?.focus(), 0);
-    }, [inFeedView]),
-    onView: navigate,
+    }, [feedWs.inFeedView]),
+    onView: handleNavigate,
     onEscape: useCallback(() => {
       setMobileNav(false);
-      setSelectedFeedId(null);
-    }, []),
-    onNextItem: inFeedView ? () => stepFeedSelection(1) : undefined,
-    onPrevItem: inFeedView ? () => stepFeedSelection(-1) : undefined,
-    onOpenItem: inFeedView ? openSelectedFeedItem : undefined,
-    onSaveItem: inFeedView ? toggleSaveSelectedFeedItem : undefined,
-    onReloadFeed: inFeedView ? reloadFeed : undefined,
+      selectFeedItem(null);
+    }, [selectFeedItem]),
+    onNextItem: feedWs.inFeedView ? () => feedWs.stepFeedSelection(1) : undefined,
+    onPrevItem: feedWs.inFeedView ? () => feedWs.stepFeedSelection(-1) : undefined,
+    onOpenItem: feedWs.inFeedView ? feedWs.openSelectedFeedItem : undefined,
+    onSaveItem: feedWs.inFeedView ? feedWs.toggleSaveSelectedFeedItem : undefined,
+    onReloadFeed: feedWs.inFeedView ? feedWs.feed.reload : undefined,
   });
 
   const search = useCallback(
@@ -212,9 +177,10 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
   const openReport = useCallback(
     (id: string, storyIndex?: number) => {
       setMobileNav(false);
+      selectFeedItem(null);
       openRoute(id, storyIndex);
     },
-    [openRoute],
+    [openRoute, selectFeedItem],
   );
 
   const toggleSave = useCallback(
@@ -224,40 +190,6 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
     },
     [saved],
   );
-
-  const removeSavedFeed = useCallback(
-    (id: string) => {
-      removeSavedFeedItem(savedFeeds, id);
-      toast('已从稍后阅读移除');
-    },
-    [savedFeeds],
-  );
-
-  const markFeedRead = useCallback(() => {
-    markFeedVisited(feed.items[0]?.publishedAt);
-    toast('已将当前信源全部标为已读');
-  }, [feed.items]);
-
-  const togglePinChannel = useCallback(
-    (channelId: string) => {
-      const { pinnedNow } = togglePinnedChannel(channelPrefs, channelId);
-      toast(pinnedNow ? '已在本机置顶该频道' : '已取消置顶该频道');
-    },
-    [channelPrefs],
-  );
-
-  const toggleMuteChannel = useCallback(
-    (channelId: string) => {
-      const { mutedNow } = toggleMutedChannel(channelPrefs, channelId);
-      toast(mutedNow ? '已在本机静音该频道' : '已取消静音该频道');
-    },
-    [channelPrefs],
-  );
-
-  const clearMutedChannels = useCallback(() => {
-    clearAllMutedChannels(channelPrefs);
-    toast('已恢复全部静音频道');
-  }, [channelPrefs]);
 
   const copyLink = useCallback(
     (id: string) => {
@@ -285,6 +217,31 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
     [importReport, closeReport],
   );
 
+  const handleBatchImport = useCallback(
+    async (inputs: readonly ImportRequest[]) => {
+      let lastId = '';
+      let savedCount = 0;
+      let unchangedCount = 0;
+      for (const input of inputs) {
+        const result = await importReport(input);
+        lastId = result.id;
+        if (result.status === 'unchanged') unchangedCount++;
+        else savedCount++;
+      }
+      if (lastId) dispatch({ type: 'show-edition', id: lastId });
+      closeReport();
+      setModal(null);
+      toast(
+        inputs.length === 1
+          ? unchangedCount === 1
+            ? '内容相同，已复用现有日报'
+            : '日报已保存，并通过全文回读校验'
+          : `批量导入完成：新增/更新 ${savedCount} 份，复用相同内容 ${unchangedCount} 份`,
+      );
+    },
+    [importReport, closeReport],
+  );
+
   const handleRestored = useCallback(
     async (result: IngestResult) => {
       setModal(null);
@@ -296,10 +253,10 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
 
   const handleDeleted = useCallback(async () => {
     setModal(null);
-    navigate('today');
+    handleNavigate('today');
     toast('已删除；原文仍保留在库内版本历史里');
     await refresh();
-  }, [navigate, refresh]);
+  }, [handleNavigate, refresh]);
 
   const missingFailureDetails = (archive.sync?.failed ?? 0) > 0 && (archive.sync?.failures.length ?? 0) === 0;
   const failureStamp = archive.sync?.lastCheckedAt ?? null;
@@ -311,72 +268,8 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
     void refresh();
   }, [owner, missingFailureDetails, failureStamp, refresh]);
 
-  const { reload: reloadSources } = sources;
-  const refreshAllFeeds = useCallback(async () => {
-    setFeedRefreshing(true);
-    try {
-      const { channels } = await api.refreshFeed();
-      const failed = channels.filter((c) => !c.ok).length;
-      toast(failed ? `已抓取 ${channels.length} 个频道，其中 ${failed} 个失败` : `已抓取 ${channels.length} 个频道`);
-      reloadFeed();
-    } catch (error) {
-      toast(errorMessage(error, '信源刷新失败，请稍后重试。'));
-    } finally {
-      setFeedRefreshing(false);
-    }
-  }, [api, reloadFeed]);
-
-  const refreshSingleChannel = useCallback(
-    async (channelId: string) => {
-      setRefreshingChannelId(channelId);
-      try {
-        const { channels } = await api.refreshFeed(channelId);
-        const result = channels[0];
-        if (result?.ok) toast(`${result.name} 已更新（${result.fetched} 条）`);
-        else toast(`${result?.name ?? channelId} 抓取失败：${result?.error ?? '请稍后重试'}`);
-        reloadSources();
-      } catch (error) {
-        toast(errorMessage(error, '单源刷新失败，请稍后重试。'));
-      } finally {
-        setRefreshingChannelId(null);
-      }
-    },
-    [api, reloadSources],
-  );
-
-  const patchFeedFilters = useCallback((patch: Partial<FeedFilters>) => {
-    setFeedFilters((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const jumpToFeedWith = useCallback(
-    (patch: Partial<FeedFilters>) => {
-      setFeedFilters({ ...DEFAULT_FEED_FILTERS, ...patch });
-      navigate('feed');
-    },
-    [navigate],
-  );
-
-  const feedQueryOptions = useMemo(() => toFeedQueryOptions(feedFilters), [feedFilters]);
-  const exportMdUrl = useMemo(
-    () => api.feedExportUrl({ ...feedQueryOptions, format: 'md', range: feedFilters.range }),
-    [api, feedQueryOptions, feedFilters.range],
-  );
-  const exportJsonUrl = useMemo(
-    () => api.feedExportUrl({ ...feedQueryOptions, format: 'json', range: feedFilters.range }),
-    [api, feedQueryOptions, feedFilters.range],
-  );
-  const rssUrl = useMemo(() => api.feedRssUrl(feedQueryOptions), [api, feedQueryOptions]);
-
-  const copyRssUrl = useCallback(() => {
-    const absolute = rssUrl.startsWith('http') ? rssUrl : `${location.origin}${rssUrl}`;
-    navigator.clipboard.writeText(absolute).then(
-      () => toast('RSS 订阅地址已复制，可粘贴到阅读器'),
-      () => toast(`RSS 地址：${absolute}`),
-    );
-  }, [rssUrl]);
-
   const changeDensity = useCallback((next: Density) => densityStore.set(next), []);
-  const sidebarChannels = feed.channels.length > 0 ? feed.channels : sources.channels;
+  const sidebarChannels = feedWs.feed.channels.length > 0 ? feedWs.feed.channels : feedWs.sources.channels;
 
   const sidebarProps = {
     view: browse.view,
@@ -386,16 +279,18 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
     recent: archive.reports.slice(0, 4),
     latestReport: archive.reports[0],
     sync: archive.sync,
-    onNavigate: navigate,
+    reportCount: archive.reports.length,
+    savedCount: saved.length + savedFeeds.length,
+    onNavigate: handleNavigate,
     onCategory: focusCategory,
     onOpenReport: openReport,
     onOpenSync: () => setModal('sync'),
-    feedFilters,
+    feedFilters: feedWs.feedFilters,
     feedChannels: sidebarChannels,
     pinnedChannels,
-    onFeedPreset: (preset: FeedPreset) => jumpToFeedWith({ preset }),
-    onFeedChannel: (channel: string) => jumpToFeedWith({ channel }),
-    onQuickCritical: () => jumpToFeedWith({ range: '24h', severity: 'critical' }),
+    onFeedPreset: (preset: FeedPreset) => feedWs.jumpToFeedWith({ preset }),
+    onFeedChannel: (channel: string) => feedWs.jumpToFeedWith({ channel }),
+    onQuickCritical: () => feedWs.jumpToFeedWith({ range: '24h', severity: 'critical' }),
   };
 
   return (
@@ -408,10 +303,10 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
       </a>
 
       <div className="min-h-dvh bg-background text-foreground">
-        <div className="mx-auto min-h-dvh max-w-[1360px] bg-background lg:grid lg:grid-cols-[16px_208px_minmax(0,1fr)_16px]">
+        <div className="mx-auto min-h-dvh max-w-[1380px] bg-background lg:grid lg:grid-cols-[12px_224px_minmax(0,1fr)_12px]">
           <div className="hatched-rail hidden border-x border-[var(--line-strong)] lg:block" aria-hidden="true" />
 
-          <aside className="sticky top-0 hidden h-dvh w-[208px] border-r border-dashed border-[var(--line-strong)] lg:block">
+          <aside className="sticky top-0 hidden h-dvh w-[224px] border-r border-[var(--line-strong)] lg:block">
             <Sidebar {...sidebarProps} />
           </aside>
 
@@ -429,11 +324,12 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
             <Topbar
               view={browse.view}
               reading={Boolean(reading)}
+              readingLabel={reading ? `${reading.date.replace(/-/g, '.')} · ${reading.topic}` : undefined}
               savedCount={saved.length + savedFeeds.length}
               theme={theme}
               palette={palette}
               onPalette={setPalette}
-              onNavigate={navigate}
+              onNavigate={handleNavigate}
               onToggleTheme={toggleTheme}
               onToggleMobileNav={() => setMobileNav((v) => !v)}
               onImport={owner ? () => setModal('import') : undefined}
@@ -445,9 +341,11 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
               {reading ? (
                 <ReaderView
                   report={reading}
+                  allReports={archive.reports}
+                  feedItems={feedWs.feed.items}
                   text={readingText}
                   downloadUrl={api.reportUrl(reading.id)}
-                  onBack={() => navigate('today')}
+                  onBack={() => handleNavigate('today')}
                   onCopyLink={copyLink}
                   onOpenVersions={() => setModal('versions')}
                   prevReport={prevReport}
@@ -458,30 +356,33 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
                 />
               ) : browse.view === 'feed' ? (
                 <FeedView
-                  feed={feed}
-                  source={feedFilters.source}
-                  onSource={(source) => patchFeedFilters({ source, channel: null, preset: 'all' })}
-                  onLoadMore={feed.loadMore}
-                  onReload={reloadFeed}
-                  onRefreshAll={owner ? refreshAllFeeds : undefined}
-                  refreshingAll={feedRefreshing}
-                  filters={feedFilters}
-                  onFilters={patchFeedFilters}
+                  feed={feedWs.feed}
+                  source={feedWs.feedFilters.source}
+                  onSource={(source) => feedWs.patchFeedFilters({ source, channel: null, preset: 'all' })}
+                  onLoadMore={feedWs.feed.loadMore}
+                  onReload={feedWs.feed.reload}
+                  onRefreshAll={owner ? feedWs.refreshAllFeeds : undefined}
+                  refreshingAll={feedWs.feedRefreshing}
+                  filters={feedWs.feedFilters}
+                  onFilters={feedWs.patchFeedFilters}
                   searchRef={feedSearchRef}
                   savedIds={savedFeedIds}
-                  onToggleSave={toggleSaveFeed}
+                  onToggleSave={feedWs.toggleSaveFeed}
                   lastVisitAt={lastFeedVisit}
-                  onMarkAllRead={markFeedRead}
+                  onMarkAllRead={feedWs.markFeedRead}
                   pinnedChannels={pinnedChannels}
                   mutedChannels={mutedChannels}
-                  onClearMuted={clearMutedChannels}
-                  exportMdUrl={exportMdUrl}
-                  exportJsonUrl={exportJsonUrl}
-                  rssUrl={rssUrl}
-                  onCopyRss={copyRssUrl}
-                  selectedId={effectiveSelectedFeedId}
-                  onSelect={setSelectedFeedId}
-                  onClosePeekDrawer={() => setSelectedFeedId(null)}
+                  onTogglePinChannel={feedWs.togglePinChannel}
+                  onToggleMuteChannel={feedWs.toggleMuteChannel}
+                  onClearMuted={feedWs.clearMutedChannels}
+                  exportMdUrl={feedWs.exportMdUrl}
+                  exportJsonUrl={feedWs.exportJsonUrl}
+                  rssUrl={feedWs.rssUrl}
+                  onCopyRss={feedWs.copyRssUrl}
+                  selectedId={feedWs.effectiveSelectedFeedId}
+                  onSelect={feedWs.selectFeedItem}
+                  onStepSelection={feedWs.stepFeedSelection}
+                  onClosePeekDrawer={() => feedWs.selectFeedItem(null)}
                   fallbackStories={model.stories}
                   onOpenStory={openReport}
                   density={density}
@@ -489,16 +390,17 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
                 />
               ) : browse.view === 'sources' ? (
                 <SourcesView
-                  sources={sources}
-                  onReload={sources.reload}
-                  onOpenSource={(source: FeedSource) => jumpToFeedWith({ source })}
-                  onOpenChannel={(channel: string) => jumpToFeedWith({ channel })}
-                  onRefreshChannel={owner ? refreshSingleChannel : undefined}
-                  refreshingChannelId={refreshingChannelId}
+                  sources={feedWs.sources}
+                  onReload={feedWs.sources.reload}
+                  onOpenSource={(source: FeedSource) => feedWs.jumpToFeedWith({ source })}
+                  onOpenChannel={(channel: string) => feedWs.jumpToFeedWith({ channel })}
+                  onRefreshChannel={owner ? feedWs.refreshSingleChannel : undefined}
+                  refreshingChannelId={feedWs.refreshingChannelId}
                   pinnedChannels={pinnedChannels}
                   mutedChannels={mutedChannels}
-                  onTogglePin={togglePinChannel}
-                  onToggleMute={toggleMuteChannel}
+                  onTogglePin={feedWs.togglePinChannel}
+                  onToggleMute={feedWs.toggleMuteChannel}
+                  onBatchChannels={feedWs.batchChannels}
                 />
               ) : archive.status === 'loading' ? (
                 <LoadingState />
@@ -515,7 +417,7 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
                   density={density}
                   saved={savedIds}
                   savedFeeds={savedFeeds}
-                  onRemoveSavedFeed={removeSavedFeed}
+                  onRemoveSavedFeed={feedWs.removeSavedFeed}
                   searchRef={searchRef}
                   onQuery={(query) => dispatch({ type: 'set-query', query })}
                   onCategory={(category) => dispatch({ type: 'set-category', category })}
@@ -523,7 +425,7 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
                   onDensity={changeDensity}
                   onRefresh={handleRefresh}
                   onClearFilters={() => dispatch({ type: 'clear-filters' })}
-                  onNavigateToday={() => navigate('feed')}
+                  onNavigateToday={() => handleNavigate('feed')}
                   onToggleSave={toggleSave}
                   onOpenReport={openReport}
                   onOpenSync={() => setModal('sync')}
@@ -544,6 +446,7 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
           onOpenChange={(open) => setModal(open ? 'import' : null)}
           loginPath={session.loginPath}
           onSubmit={handleImport}
+          onSubmitBatch={handleBatchImport}
         />
       )}
       <SyncDialog
@@ -560,6 +463,7 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
           onOpenChange={(open) => setModal(open ? 'versions' : null)}
           api={api}
           report={reading}
+          currentRaw={readingText.status === 'ready' ? readingText.raw : undefined}
           canManage={owner}
           onRestored={handleRestored}
           onDeleted={handleDeleted}
@@ -571,7 +475,7 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
         reports={archive.reports}
         theme={theme}
         palette={palette}
-        onNavigate={navigate}
+        onNavigate={handleNavigate}
         onOpenReport={openReport}
         onCategory={focusCategory}
         onSearch={search}
@@ -580,9 +484,9 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
         onImport={owner ? () => setModal('import') : undefined}
         onOpenSync={() => setModal('sync')}
         onRefresh={handleRefresh}
-        onFeedPreset={(preset: FeedPreset) => jumpToFeedWith({ preset })}
-        onCopyRss={copyRssUrl}
-        exportMdUrl={exportMdUrl}
+        onFeedPreset={(preset: FeedPreset) => feedWs.jumpToFeedWith({ preset })}
+        onCopyRss={feedWs.copyRssUrl}
+        exportMdUrl={feedWs.exportMdUrl}
       />
       <BackToTop show={showBackToTop} />
     </TooltipProvider>

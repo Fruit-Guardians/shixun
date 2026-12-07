@@ -14,13 +14,13 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
 import { CATEGORIES, FEED_PRESETS } from '#shared';
 import type { Category, FeedChannelStatus, FeedPreset, ReportSummary, SyncState } from '#shared';
+import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@/components/ui/carousel';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import type { FeedFilters } from '../hooks/useFeed.ts';
-import { CATEGORY_LABELS, FEED_PRESET_LABELS, SYNC_LABELS, categoryColor, topicLabel } from '../lib/labels.ts';
+import { CATEGORY_LABELS, FEED_PRESET_LABELS, SYNC_LABELS, topicLabel } from '../lib/labels.ts';
 import type { View } from '../state/browse.ts';
 import BrandMark from './BrandMark.tsx';
 
@@ -32,6 +32,8 @@ interface SidebarProps {
   recent: ReportSummary[];
   latestReport?: ReportSummary;
   sync: SyncState | null;
+  reportCount?: number;
+  savedCount?: number;
   onNavigate: (view: View) => void;
   onCategory: (category: Category) => void;
   onOpenReport?: (id: string) => void;
@@ -61,6 +63,8 @@ export default function Sidebar({
   recent,
   latestReport,
   sync,
+  reportCount = 0,
+  savedCount = 0,
   onNavigate,
   onCategory,
   onOpenReport,
@@ -74,6 +78,7 @@ export default function Sidebar({
   onQuickCritical,
 }: SidebarProps) {
   const [foldersOpen, setFoldersOpen] = useState(false);
+  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -85,16 +90,28 @@ export default function Sidebar({
 
   const slides = recent.length > 0 ? recent.slice(0, 4) : latestReport ? [latestReport] : [];
   const activeSlideIndex = slides.length > 0 ? slide % slides.length : 0;
-  const featured = slides[activeSlideIndex];
 
-  // Auto-advance bottom showcase card every 5.5s (pauses on hover, matching designeer.xyz)
   useEffect(() => {
-    if (slides.length <= 1 || paused) return;
+    if (!carouselApi) return;
+    const syncIndex = () => setSlide(carouselApi.selectedScrollSnap());
+    syncIndex();
+    carouselApi.on('select', syncIndex);
+    carouselApi.on('reInit', syncIndex);
+    return () => {
+      carouselApi.off('select', syncIndex);
+      carouselApi.off('reInit', syncIndex);
+    };
+  }, [carouselApi]);
+
+  // Auto-advance bottom showcase card every 5.5s (pauses on hover/focus or prefers-reduced-motion)
+  useEffect(() => {
+    if (!carouselApi || slides.length <= 1 || paused) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const id = setInterval(() => {
-      setSlide((s) => (s + 1) % slides.length);
+      carouselApi.scrollNext();
     }, 5500);
     return () => clearInterval(id);
-  }, [slides.length, paused]);
+  }, [carouselApi, slides.length, paused]);
 
   const nav = (target: View) => {
     onNavigate(target);
@@ -111,23 +128,23 @@ export default function Sidebar({
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      {/* Top Brand Cell — 52px matching Topbar with dreamy pixel-cloud orb */}
-      <div className="flex h-[52px] shrink-0 items-center border-b border-dashed border-[var(--line-strong)] px-4">
+      <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-[var(--line-strong)] px-4">
         <button className="flex items-center gap-2.5 text-left transition-opacity hover:opacity-90" onClick={() => nav('feed')}>
-          <BrandMark size={33} />
-          <span className="font-[family-name:var(--display)] text-[17px] leading-none font-semibold tracking-[-0.01em] text-foreground">拾讯</span>
+          <BrandMark size={28} />
+          <div className="leading-none">
+            <span className="block font-[family-name:var(--display)] text-[16px] font-semibold tracking-[-0.015em] text-foreground">拾讯</span>
+            <span className="mt-0.5 block font-mono text-[9.5px] tracking-[0.12em] text-muted-foreground/75">DAILY SIGNAL</span>
+          </div>
         </button>
       </div>
 
       <ScrollArea className="flex-1">
-        {/* Borderless curated mission blurb */}
         <p className="px-4 pt-4 pb-2.5 text-[12px] leading-[1.58] text-muted-foreground">
           精选来自 <strong className="font-medium text-foreground">安全研究</strong>、
           <strong className="font-medium text-foreground">开源社区</strong>、AI 实验室与工程博客的一手技术信号目录。
         </p>
 
         <div className="space-y-4 px-2.5 pt-2 pb-4">
-          {/* Browse with smooth sliding borderless background wash */}
           <section>
             <h3 className="px-2.5 pb-1.5 text-[11px] font-normal text-muted-foreground">浏览</h3>
             <div className="relative isolate flex flex-col gap-0.5">
@@ -140,6 +157,14 @@ export default function Sidebar({
               )}
               {BROWSE_ITEMS.map(({ view: targetView, label, Icon }) => {
                 const active = !reading && view === targetView;
+                const badge =
+                  targetView === 'archive' && reportCount > 0
+                    ? String(reportCount)
+                    : targetView === 'sources' && feedChannels.length > 0
+                      ? String(feedChannels.length)
+                      : targetView === 'saved' && savedCount > 0
+                        ? String(savedCount)
+                        : null;
                 return (
                   <button
                     key={targetView}
@@ -156,14 +181,14 @@ export default function Sidebar({
                         active ? 'text-foreground' : 'text-muted-foreground group-hover/nav:text-foreground',
                       )}
                     />
-                    <span className="truncate">{label}</span>
+                    <span className="flex-1 truncate">{label}</span>
+                    {badge && <span className="font-mono text-[10.5px] text-muted-foreground/70 tabular-nums">{badge}</span>}
                   </button>
                 );
               })}
             </div>
           </section>
 
-          {/* Folders / Collections */}
           <section className="space-y-0.5 pt-1">
             <button
               className="flex min-h-[30px] w-full items-center justify-between rounded-[9px] px-2.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -237,65 +262,92 @@ export default function Sidebar({
               </>
             ) : (
               <div className="space-y-0.5">
-                {CATEGORIES.slice(1, foldersOpen ? undefined : 5).map((c) => (
-                  <button
-                    key={c}
-                    className={subItemClass(!reading && category === c)}
-                    onClick={() => {
-                      onCategory(c);
-                      onCloseMobile?.();
-                    }}
-                  >
-                    <span className="tag-dot" style={{ '--tc': categoryColor(c) } as CSSProperties} />
-                    <span className="flex-1 truncate">{CATEGORY_LABELS[c]}</span>
-                    <span className="font-mono text-[10.5px] text-muted-foreground">{counts[c] ?? 0}</span>
-                  </button>
-                ))}
+                {CATEGORIES.slice(1)
+                  .filter((c) => foldersOpen || (counts[c] ?? 0) > 0 || category === c)
+                  .slice(0, foldersOpen ? undefined : 5)
+                  .map((c) => {
+                    const active = !reading && category === c;
+                    return (
+                      <button
+                        key={c}
+                        className={subItemClass(active)}
+                        onClick={() => {
+                          onCategory(c);
+                          onCloseMobile?.();
+                        }}
+                      >
+                        <span
+                          className={cn(
+                            'size-1.5 shrink-0 rounded-full transition-colors',
+                            active ? 'bg-[var(--signal)]' : 'bg-foreground/25',
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span className="flex-1 truncate">{CATEGORY_LABELS[c]}</span>
+                        <span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">{counts[c] ?? 0}</span>
+                      </button>
+                    );
+                  })}
               </div>
             )}
           </section>
         </div>
       </ScrollArea>
 
-      {/* Bottom Auto-Rotating Showcase Card — 1:1 designeer.xyz */}
+      {/* Bottom Touch-Swipeable Embla Carousel Showcase */}
       <div
         className="mt-auto px-3 pt-2 pb-2.5"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
       >
-        <div className="rounded-[14px] border border-black/[0.05] bg-black/[0.02] p-3.5 transition-colors hover:border-black/[0.085] hover:bg-black/[0.032] dark:border-white/[0.06] dark:bg-white/[0.025]">
-          <div className="flex items-center gap-2.5">
-            <span className="layer-card grid size-7 shrink-0 place-items-center rounded-[8px] font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
-              {featured ? featured.date.slice(8) : '日'}
-            </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-[12.5px] font-medium text-foreground">每日观察</p>
-              <p className="font-mono text-[10px] text-muted-foreground tabular-nums">
-                {featured ? `${featured.date} · ${topicLabel(featured.topic)}` : '每日观察'}
-              </p>
-            </div>
+        {slides.length > 0 ? (
+          <Carousel setApi={setCarouselApi} opts={{ loop: slides.length > 1 }} aria-label="近期日报橱窗">
+            <CarouselContent className="-ml-2">
+              {slides.map((featured) => (
+                <CarouselItem key={featured.id} className="pl-2">
+                  <div className="rounded-[14px] border border-black/[0.05] bg-black/[0.02] p-3.5 transition-colors hover:border-black/[0.085] hover:bg-black/[0.032] dark:border-white/[0.06] dark:bg-white/[0.025]">
+                    <div className="flex items-center gap-2.5">
+                      <span className="layer-card grid size-7 shrink-0 place-items-center rounded-[8px] font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
+                        {featured.date.slice(8)}
+                      </span>
+                      <div className="min-w-0 leading-tight">
+                        <p className="truncate text-[12px] font-medium text-foreground">{topicLabel(featured.topic)}</p>
+                        <p className="truncate font-mono text-[10.5px] whitespace-nowrap text-muted-foreground tabular-nums">
+                          {featured.date.replace(/-/g, '.')} · {featured.stories.length} 则
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="mt-2.5 line-clamp-3 min-h-[50px] text-[11.5px] leading-[1.55] text-muted-foreground">
+                      {featured.stories[0]?.title
+                        ? `${featured.stories[0].title} 等 ${featured.stories.length} 则一手技术记录。`
+                        : '汇聚 AI、安全与开源社区每日高密度技术讨论，全文原样保留。'}
+                    </p>
+
+                    <button
+                      className="surface surface-outline mt-3 flex h-[29px] w-full items-center justify-center gap-1 rounded-full px-3 text-[11.5px] font-medium text-foreground"
+                      onClick={() => {
+                        if (onOpenReport) onOpenReport(featured.id);
+                        else nav('today');
+                        onCloseMobile?.();
+                      }}
+                    >
+                      <span>阅读本期观察</span>
+                      <ArrowUpRight className="size-3 stroke-[1.6] text-muted-foreground" />
+                    </button>
+                  </div>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </Carousel>
+        ) : (
+          <div className="rounded-[14px] border border-black/[0.05] bg-black/[0.02] p-3.5 dark:border-white/[0.06] dark:bg-white/[0.025]">
+            <p className="text-[11.5px] leading-[1.55] text-muted-foreground">汇聚 AI、安全与开源社区每日高密度技术讨论，全文原样保留。</p>
           </div>
+        )}
 
-          <p className="mt-2.5 line-clamp-3 min-h-[50px] text-[11.5px] leading-[1.55] text-muted-foreground">
-            {featured?.stories[0]?.title
-              ? `${featured.stories[0].title} 等 ${featured.stories.length} 则一手技术记录。`
-              : '汇聚 AI、安全与开源社区每日高密度技术讨论，全文原样保留。'}
-          </p>
-
-          <button
-            className="surface surface-outline mt-3 flex h-[29px] w-full items-center justify-center gap-1 rounded-full px-3 text-[11.5px] font-medium text-foreground"
-            onClick={() => {
-              if (featured && onOpenReport) onOpenReport(featured.id);
-              else nav('today');
-              onCloseMobile?.();
-            }}
-          >
-            <span>阅读本期观察</span>
-            <ArrowUpRight className="size-3 stroke-[1.6] text-muted-foreground" />
-          </button>
-        </div>
-
-        {/* Carousel Pagination Dots (• ▬ • •) */}
         {slides.length > 1 && (
           <div className="mt-1.5 flex items-center justify-center" role="tablist" aria-label="近期日报切换">
             {slides.map((item, idx) => (
@@ -304,7 +356,10 @@ export default function Sidebar({
                 role="tab"
                 aria-selected={idx === activeSlideIndex}
                 aria-label={`切换到 ${item.date} ${topicLabel(item.topic)}`}
-                onClick={() => setSlide(idx)}
+                onClick={() => {
+                  setSlide(idx);
+                  carouselApi?.scrollTo(idx);
+                }}
                 className="grid size-5 place-items-center"
               >
                 <span
@@ -319,7 +374,6 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Bottom Colophon with dashed drafting divider & crisp JetBrains Mono credit */}
       <div className="border-t border-dashed border-[var(--line-strong)] px-4 py-2.5 font-mono text-[10.5px] leading-[1.45] text-muted-foreground">
         <div className="text-foreground/75">拾讯 · DAILY SIGNAL</div>
         <div className="mt-0.5 flex items-center justify-between gap-2 whitespace-nowrap">

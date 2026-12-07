@@ -54,26 +54,19 @@ function SyncPanel({ api, sync, session, onRefresh }: Omit<SyncDialogProps, 'ope
   return (
     <div className="space-y-4">
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold tracking-[-0.02em]">写完之后，自动到达。</DialogTitle>
-        <DialogDescription>Grok 写日报，Google 脚本搬运原文，拾讯负责阅读。同步过程不调用 AI，电脑关闭也能运行。</DialogDescription>
+        <DialogTitle className="text-lg font-bold tracking-[-0.02em]">投递通道与同步状态</DialogTitle>
+        <DialogDescription>个人 Agent 产出简报，API 直连或 Drive 脚本搬运原文，拾讯负责确定性归档与专著阅读。</DialogDescription>
       </DialogHeader>
 
       <div className="layer-well flex items-center justify-between rounded-xl px-4 py-2.5 font-mono text-xs font-medium text-muted-foreground">
-        <span>Grok · Markdown</span>
+        <span>个人 Agent · Markdown</span>
         <ArrowRight className="size-3.5" />
-        <span>Google Drive</span>
+        <span>Drive / API</span>
         <ArrowRight className="size-3.5" />
         <span className="text-foreground">拾讯归档</span>
       </div>
 
-      <Card
-        className={cn(
-          'rounded-2xl py-3.5',
-          sync?.state === 'active'
-            ? 'bg-emerald-500/[0.06] ring-1 ring-emerald-500/25'
-            : 'bg-amber-500/[0.06] ring-1 ring-amber-500/25',
-        )}
-      >
+      <Card className="rounded-2xl py-3.5">
         <CardContent className="space-y-2.5 px-4 text-xs">
           <div className="flex items-center gap-2 font-semibold">
             <span className={cn('size-2 rounded-full', sync?.state === 'active' ? 'bg-emerald-500' : 'bg-amber-500')} />

@@ -1,20 +1,22 @@
 'use client';
 
-import { ChevronDown, LayoutGrid, List, Search, X } from 'lucide-react';
+import { ChevronDown, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useMemo } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 import { FEED_RANGES, FEED_SEVERITIES, FEED_SOURCES, MAX_SEARCH_CHARS } from '#shared';
-import type { FeedRange, FeedSeverity, FeedSource } from '#shared';
+import type { FeedChannelStatus, FeedRange, FeedSeverity, FeedSource } from '#shared';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import type { FeedFilters } from '../../hooks/useFeed.ts';
 import { FEED_PRESET_LABELS, FEED_RANGE_LABELS, FEED_SOURCE_COLORS, FEED_SOURCE_LABELS, SEVERITY_LABELS } from '../../lib/labels.ts';
 import type { Density } from '../../lib/preferences.ts';
 import { SIGNAL_SPECIES_META } from '../../lib/specimen.ts';
 import type { SignalSpecies } from '../../lib/specimen.ts';
+import ChannelCombobox from './ChannelCombobox.tsx';
 
 const PRIMARY_SOURCES: readonly FeedSource[] = ['hackernews', 'github', 'security', 'papers'];
 const SPECIES_LIST: readonly SignalSpecies[] = ['advisory', 'repo', 'paper', 'discussion', 'essay'];
@@ -25,6 +27,8 @@ export type SpeciesFilter = SignalSpecies | 'resonance' | null;
 interface FeedFilterBarProps {
   source: FeedSource | null;
   filters: FeedFilters;
+  channels?: readonly FeedChannelStatus[];
+  pinnedChannels?: ReadonlySet<string>;
   speciesFilter: SpeciesFilter;
   onSpeciesFilter: (next: SpeciesFilter) => void;
   onFilter: (patch: Partial<FeedFilters>) => void;
@@ -36,10 +40,12 @@ interface FeedFilterBarProps {
   onDensity?: (next: Density) => void;
 }
 
-/** 信源筛选栏：来源胶囊 · 搜索 · 卡片/列表 · 类型与严重度 · 时间范围。 */
+/** 信源筛选栏：来源胶囊 · 138 频道检索器 · 搜索 · 卡片/列表 · 类型与严重度 · 时间范围。 */
 export default function FeedFilterBar({
   source,
   filters,
+  channels = [],
+  pinnedChannels,
   speciesFilter,
   onSpeciesFilter,
   onFilter,
@@ -136,6 +142,25 @@ export default function FeedFilterBar({
           </DropdownMenu>
         )}
 
+        {canFilter && channels.length > 0 ? (
+          <ChannelCombobox
+            channels={channels}
+            activeChannelId={filters.channel}
+            activeChannelName={activeChannelName}
+            pinnedChannels={pinnedChannels}
+            onSelectChannel={(channelId) => onFilter({ channel: channelId, source: null, preset: 'all' })}
+          />
+        ) : (
+          activeChannelName && (
+            <span className="surface surface-primary inline-flex h-[28px] items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-white">
+              {activeChannelName}
+              <button onClick={() => onFilter({ channel: null })} aria-label="清除频道筛选">
+                <X className="size-3" />
+              </button>
+            </span>
+          )
+        )}
+
         {filters.preset !== 'all' && !source && !activeChannelName && (
           <span className="surface surface-primary inline-flex h-[28px] items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-white">
             {FEED_PRESET_LABELS[filters.preset]}
@@ -144,18 +169,9 @@ export default function FeedFilterBar({
             </button>
           </span>
         )}
-
-        {activeChannelName && (
-          <span className="surface surface-primary inline-flex h-[28px] items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-white">
-            {activeChannelName}
-            <button onClick={() => onFilter({ channel: null })} aria-label="清除频道筛选">
-              <X className="size-3" />
-            </button>
-          </span>
-        )}
       </div>
 
-      {/* Right: Color-wheel Species & Severity Lens ("🌈 全部物种 ▾") + Range pill ("近 30 天 ▾") */}
+      {/* Right: Search + ToggleGroup density + Species/Severity Lens + Range */}
       <div className="flex flex-wrap items-center gap-1.5">
         {canFilter && (
           <div className="relative w-full sm:w-[200px] lg:w-[220px]">
@@ -184,35 +200,42 @@ export default function FeedFilterBar({
           </div>
         )}
         {onDensity && (
-          <div className="layer-well inline-flex h-[28px] items-center gap-0.5 rounded-full p-0.5" role="group" aria-label="显示方式">
+          <ToggleGroup
+            type="single"
+            value={density}
+            onValueChange={(next) => next && onDensity(next as Density)}
+            aria-label="显示方式"
+            spacing={1}
+            className="layer-well h-[28px] rounded-full p-0.5"
+          >
             {(
               [
                 ['grid', LayoutGrid, '卡片'],
                 ['list', List, '列表'],
               ] as const
             ).map(([value, Icon, label]) => (
-              <button
+              <ToggleGroupItem
                 key={value}
-                type="button"
-                className={cn(
-                  'grid h-6 w-7 place-items-center rounded-full transition-colors',
-                  density === value ? 'surface surface-outline text-foreground' : 'text-muted-foreground hover:text-foreground',
-                )}
-                aria-pressed={density === value}
+                value={value}
                 aria-label={`${label}视图`}
                 title={`${label}视图`}
-                onClick={() => onDensity(value)}
+                className={cn(
+                  'grid !h-6 !w-7 place-items-center !rounded-full !px-0 transition-colors',
+                  density === value
+                    ? 'surface surface-outline !bg-transparent text-foreground'
+                    : '!bg-transparent text-muted-foreground hover:text-foreground',
+                )}
               >
                 <Icon className="size-3.5" />
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         )}
         {canFilter && (
           <>
             <Select value={lensSelectValue} onValueChange={handleLensChange}>
               <SelectTrigger size="sm" className="!h-[28px] w-auto px-3 text-[12px]" aria-label="按内容类型或严重程度筛选">
-                <span className="color-wheel-dot !size-3" aria-hidden="true" />
+                <SlidersHorizontal className="size-3 text-muted-foreground" aria-hidden="true" />
                 <SelectValue placeholder="全部类型" />
               </SelectTrigger>
               <SelectContent align="end" className="w-52">

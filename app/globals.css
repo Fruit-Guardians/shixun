@@ -54,81 +54,81 @@
  * ============================================================================ */
 :root {
   --radius: 0.625rem;
-  --radius-tile: 20px;
-  --radius-tray: 16px;
-  --radius-sheet: 26px;
-  --sans: 'JetBrains Mono Variable', 'JetBrains Mono', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-  --display: 'JetBrains Mono Variable', 'JetBrains Mono', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-  --serif: 'JetBrains Mono Variable', 'JetBrains Mono', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', monospace;
+  --radius-tile: 14px;
+  --radius-tray: 14px;
+  --radius-sheet: 22px;
+  --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Text', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --serif: 'Iowan Old Style', 'Charter', 'Palatino', Georgia, 'Songti SC', 'Noto Serif SC', 'STSong', serif;
+  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang SC', 'Noto Sans SC', monospace;
   --ease-surface: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-spring: cubic-bezier(0.3, 1.12, 0.4, 1);
 
-  /* minimal light — designeer.xyz tactile porcelain + #0066fa cobalt */
-  --l-background: #ffffff;
-  --l-foreground: #18181b;
+  /* minimal light — warm archival stone paper + matte obsidian ink + Swiss vermilion signal */
+  --l-background: #f6f5f2;
+  --l-foreground: #161615;
   --l-card: #ffffff;
-  --l-card-foreground: #18181b;
+  --l-card-foreground: #161615;
   --l-popover: #ffffff;
-  --l-popover-foreground: #18181b;
-  --l-primary: #0066fa;
-  --l-primary-foreground: #ffffff;
-  --l-secondary: #f2f2f3;
-  --l-secondary-foreground: #18181b;
-  --l-muted: #f2f2f3;
-  --l-muted-foreground: #6b6b73;
-  --l-accent: #eaeaecef;
-  --l-accent-foreground: #18181b;
-  --l-border: rgba(0, 0, 0, 0.075);
-  --l-input: rgba(0, 0, 0, 0.1);
-  --l-ring: #0066fa;
-  --l-sidebar: #ffffff;
-  --l-sidebar-foreground: #18181b;
-  --l-sidebar-primary: #0066fa;
-  --l-sidebar-primary-foreground: #ffffff;
-  --l-sidebar-accent: rgba(24, 24, 27, 0.045);
-  --l-sidebar-accent-foreground: #18181b;
-  --l-sidebar-border: rgba(0, 0, 0, 0.14);
-  --l-brand-bg: #0066fa;
-  --l-brand-bg-2: #38bdf8;
-  --l-brand-fg: #ffffff;
-  --l-brand-dot: #e0f2fe;
-  --l-signal: #0066fa;
-  --l-signal-hover: #0055d6;
-  --l-signal-soft: #ebf3ff;
+  --l-popover-foreground: #161615;
+  --l-primary: #181817;
+  --l-primary-foreground: #faf9f6;
+  --l-secondary: #eceae4;
+  --l-secondary-foreground: #161615;
+  --l-muted: #eceae4;
+  --l-muted-foreground: #6e6d68;
+  --l-accent: #e6e4dd;
+  --l-accent-foreground: #161615;
+  --l-border: rgba(22, 22, 21, 0.085);
+  --l-input: rgba(22, 22, 21, 0.11);
+  --l-ring: #181817;
+  --l-sidebar: #f1f0ec;
+  --l-sidebar-foreground: #161615;
+  --l-sidebar-primary: #181817;
+  --l-sidebar-primary-foreground: #faf9f6;
+  --l-sidebar-accent: rgba(22, 22, 21, 0.05);
+  --l-sidebar-accent-foreground: #161615;
+  --l-sidebar-border: rgba(22, 22, 21, 0.1);
+  --l-brand-bg: #1c1c1a;
+  --l-brand-bg-2: #4a4944;
+  --l-brand-fg: #faf9f6;
+  --l-brand-dot: #e76f51;
+  --l-signal: #b83a1b;
+  --l-signal-hover: #992e14;
+  --l-signal-soft: #f7eae5;
 
-  /* minimal dark — sleek matte obsidian */
-  --d-background: #0a0a0c;
-  --d-foreground: #f5f5f7;
-  --d-card: #121215;
-  --d-card-foreground: #f5f5f7;
-  --d-popover: #141418;
-  --d-popover-foreground: #f5f5f7;
-  --d-primary: #3b82f6;
-  --d-primary-foreground: #ffffff;
-  --d-secondary: #1b1b20;
-  --d-secondary-foreground: #f5f5f7;
-  --d-muted: #18181c;
-  --d-muted-foreground: #8e8e98;
-  --d-accent: #202026;
-  --d-accent-foreground: #f5f5f7;
-  --d-border: #232329;
-  --d-input: #27272e;
-  --d-ring: #3b82f6;
-  --d-sidebar: #0a0a0c;
-  --d-sidebar-foreground: #e4e4e7;
-  --d-sidebar-primary: #3b82f6;
-  --d-sidebar-primary-foreground: #ffffff;
-  --d-sidebar-accent: #18181c;
-  --d-sidebar-accent-foreground: #f5f5f7;
-  --d-sidebar-border: #232329;
-  --d-brand-bg: #2563eb;
-  --d-brand-bg-2: #60a5fa;
-  --d-brand-fg: #ffffff;
-  --d-brand-dot: #bfdbfe;
-  --d-signal: #3b82f6;
-  --d-signal-hover: #60a5fa;
-  --d-signal-soft: rgba(59, 130, 246, 0.16);
+  /* minimal dark — warm matte obsidian + elevated slate card */
+  --d-background: #0e0e0f;
+  --d-foreground: #f2f0eb;
+  --d-card: #161618;
+  --d-card-foreground: #f2f0eb;
+  --d-popover: #18181b;
+  --d-popover-foreground: #f2f0eb;
+  --d-primary: #eceae4;
+  --d-primary-foreground: #141415;
+  --d-secondary: #1e1e21;
+  --d-secondary-foreground: #f2f0eb;
+  --d-muted: #1c1c1f;
+  --d-muted-foreground: #92908a;
+  --d-accent: #232327;
+  --d-accent-foreground: #f2f0eb;
+  --d-border: rgba(255, 255, 255, 0.085);
+  --d-input: rgba(255, 255, 255, 0.12);
+  --d-ring: #e06d4e;
+  --d-sidebar: #0b0b0c;
+  --d-sidebar-foreground: #e5e3dd;
+  --d-sidebar-primary: #eceae4;
+  --d-sidebar-primary-foreground: #141415;
+  --d-sidebar-accent: #19191c;
+  --d-sidebar-accent-foreground: #f2f0eb;
+  --d-sidebar-border: rgba(255, 255, 255, 0.08);
+  --d-brand-bg: #232326;
+  --d-brand-bg-2: #525258;
+  --d-brand-fg: #f2f0eb;
+  --d-brand-dot: #e06d4e;
+  --d-signal: #e06d4e;
+  --d-signal-hover: #ed8468;
+  --d-signal-soft: rgba(224, 109, 78, 0.15);
 }
 
 :root[data-palette='editorial'] {
@@ -312,16 +312,16 @@
   --c5: #d97706;
   --c6: #64748b;
 
-  /* designeer.xyz physical elevation & tactile surface tokens (light) */
-  --well: #f2f2f3;
-  --wash: rgba(0, 0, 0, 0.038);
-  --wash-hover: rgba(0, 0, 0, 0.062);
-  --line: rgba(0, 0, 0, 0.055);
-  --line-strong: rgba(0, 0, 0, 0.11);
-  --image-outline: rgba(0, 0, 0, 0.055);
-  --shadow-float: 0 0 0 1px rgba(0, 0, 0, 0.07), 0 10px 26px -6px rgba(0, 0, 0, 0.15), 0 2px 6px -2px rgba(0, 0, 0, 0.07);
-  --layer-1-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.075), 0 2px 6px -3px rgba(0, 0, 0, 0.08);
-  --layer-well-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.055), inset 0 1px 2px rgba(0, 0, 0, 0.03);
+  /* physical elevation & tactile warm-paper surface tokens (light) */
+  --well: #edece7;
+  --wash: rgba(22, 22, 21, 0.042);
+  --wash-hover: rgba(22, 22, 21, 0.07);
+  --line: rgba(22, 22, 21, 0.06);
+  --line-strong: rgba(22, 22, 21, 0.105);
+  --image-outline: rgba(22, 22, 21, 0.06);
+  --shadow-float: 0 0 0 1px rgba(22, 22, 21, 0.08), 0 12px 28px -8px rgba(22, 22, 21, 0.12), 0 2px 6px -2px rgba(22, 22, 21, 0.05);
+  --layer-1-shadow: inset 0 0 0 1px rgba(22, 22, 21, 0.075), 0 1px 3px rgba(22, 22, 21, 0.035);
+  --layer-well-shadow: inset 0 0 0 1px rgba(22, 22, 21, 0.055);
   --layer-float-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 4px 8px -4px rgba(0, 0, 0, 0.08), 0 16px 36px -10px rgba(0, 0, 0, 0.2);
   color-scheme: light;
 }
@@ -400,9 +400,12 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
     min-height: 100dvh;
-    font-feature-settings: 'zero' 1;
-    font-variant-ligatures: none;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.006em;
+  }
+  h1,
+  h2,
+  h3 {
+    font-feature-settings: 'halt' 1;
   }
   code,
   pre,

@@ -1,7 +1,9 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { ListTree } from 'lucide-react';
+import { useState } from 'react';
 import type { Section, StorySummary } from '#shared';
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
 import { cn } from '@/lib/utils';
 import { formatCount, readMinutes, tocLabel } from '../../lib/format.ts';
 import { reportHash } from '../../lib/route.ts';
@@ -15,34 +17,93 @@ function tocShortLabel(label: string): string {
 
 export function ReaderMobileToc({
   sections,
+  stories = [],
   activeSection,
+  activeStory,
+  progressPercent = 0,
 }: {
   sections: readonly Section[];
+  stories?: readonly StorySummary[];
   activeSection: string;
+  activeStory?: string;
+  progressPercent?: number;
 }) {
+  const [open, setOpen] = useState(false);
+
+  const jumpTo = (anchorId: string) => {
+    setOpen(false);
+    setTimeout(() => document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth' }), 80);
+  };
+
   return (
-    <details className="group mb-7 border-b border-dashed border-[var(--line-strong)] pb-3 text-xs lg:hidden">
-      <summary className="flex cursor-pointer list-none items-center justify-between text-muted-foreground hover:text-foreground">
-        <span className="font-mono text-[11.5px]">目录 · {sections.length} 节</span>
-        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
-      </summary>
-      <div className="mt-2.5 flex flex-col gap-1 pt-1">
-        {sections.map((section, idx) => (
+    <div className="mb-7 border-b border-dashed border-[var(--line-strong)] pb-3 lg:hidden">
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerTrigger asChild>
           <button
-            key={section.id}
             type="button"
-            className={cn(
-              'flex items-baseline gap-2.5 py-1 text-left text-[12.5px] transition-colors',
-              activeSection === section.id ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-            onClick={() => document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' })}
+            className="flex w-full items-center justify-between text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            <span className="font-mono text-[11px] opacity-55 tabular-nums">{String(idx + 1).padStart(2, '0')}</span>
-            <span>{tocShortLabel(section.label)}</span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px]">
+              <ListTree className="size-3.5" aria-hidden="true" />
+              <span>目录 · {sections.length} 节</span>
+            </span>
+            <span className="font-mono text-[11px] tabular-nums">{progressPercent}%</span>
           </button>
-        ))}
-      </div>
-    </details>
+        </DrawerTrigger>
+        <DrawerContent className="max-h-[82dvh] rounded-t-[22px]">
+          <DrawerHeader className="pb-2 text-left">
+            <DrawerTitle className="text-sm font-semibold">章节与动态索引</DrawerTitle>
+            <DrawerDescription className="font-mono text-xs">
+              共 {sections.length} 个章节{stories.length > 0 ? ` · ${stories.length} 则重点记录` : ''}
+            </DrawerDescription>
+          </DrawerHeader>
+          <div className="space-y-2 overflow-y-auto px-5 pb-8">
+            {sections.map((section, idx) => (
+              <div key={section.id} className="space-y-1">
+                <button
+                  type="button"
+                  className={cn(
+                    'flex w-full items-baseline gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors',
+                    activeSection === section.id
+                      ? 'bg-[var(--wash)] font-semibold text-foreground'
+                      : 'text-muted-foreground hover:bg-[var(--wash)] hover:text-foreground',
+                  )}
+                  onClick={() => jumpTo(section.id)}
+                >
+                  <span className="font-mono text-[11px] opacity-55 tabular-nums">{String(idx + 1).padStart(2, '0')}</span>
+                  <span>{tocShortLabel(section.label)}</span>
+                </button>
+
+                {idx === 0 && stories.length > 0 && (
+                  <div className="space-y-0.5 border-l border-dashed border-[var(--line-strong)] pl-4 ml-4">
+                    {stories.map((story) => {
+                      const storyAnchor = `story-${story.index}`;
+                      const isActive = activeStory === storyAnchor;
+                      return (
+                        <button
+                          key={story.id}
+                          type="button"
+                          onClick={() => jumpTo(storyAnchor)}
+                          className={cn(
+                            'flex w-full items-baseline gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors',
+                            isActive ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          <span className="shrink-0 font-mono text-[10px] opacity-55 tabular-nums">
+                            {String(story.index + 1).padStart(2, '0')}
+                          </span>
+                          <span className="line-clamp-1">{story.title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </div>
   );
 }
 

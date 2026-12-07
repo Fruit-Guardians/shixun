@@ -6,7 +6,7 @@ import type { FeedChannelStatus, FeedSource } from '#shared';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { timeAgo } from '../../lib/format.ts';
-import { FEED_SOURCE_CODES, FEED_SOURCE_COLORS, FEED_SOURCE_LABELS } from '../../lib/labels.ts';
+import { FEED_SOURCE_CODES, FEED_SOURCE_LABELS } from '../../lib/labels.ts';
 
 /** 「每 30 分钟」「每 6 小时」「每天」。 */
 export function cadenceLabel(everyMinutes: number): string {
@@ -57,7 +57,7 @@ export function SourceCard({
     <li>
       <article
         className={cn(
-          'layer-card flex h-full flex-col justify-between gap-4 rounded-[20px] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-8px_rgba(0,0,0,0.09)]',
+          'specimen-tile layer-card group flex h-full flex-col justify-between gap-3.5 p-[18px] hover:shadow-[var(--layer-1-shadow),0_10px_26px_-10px_rgba(0,0,0,0.09)]',
           pinned && 'ring-1 ring-[var(--signal)]',
           muted && 'opacity-55',
         )}
@@ -74,11 +74,7 @@ export function SourceCard({
               <ArrowUpRight className="ml-1 inline size-3.5 align-[-2px] text-muted-foreground opacity-70" aria-hidden="true" />
             </a>
             <button
-              className="inline-flex h-5 shrink-0 items-center rounded-full px-2 font-mono text-[10px] font-semibold"
-              style={{
-                color: FEED_SOURCE_COLORS[channel.source],
-                backgroundColor: `color-mix(in srgb, ${FEED_SOURCE_COLORS[channel.source]} 11%, transparent)`,
-              }}
+              className="shrink-0 rounded-[4px] bg-[var(--wash)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground transition-colors hover:bg-[var(--well)] hover:text-foreground"
               title={onOpenChannel ? `在发现信号里只看「${channel.name}」` : `在发现信号里看「${FEED_SOURCE_LABELS[channel.source]}」`}
               onClick={() => (onOpenChannel ? onOpenChannel(channel.id) : onOpenSource(channel.source))}
             >

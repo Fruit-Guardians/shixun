@@ -7,9 +7,11 @@ import type { FeedChannelStatus, FeedSource } from '#shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import type { FeedChannelsState } from '../hooks/useFeedChannels.ts';
 import { FEED_GROUP_LABELS } from '../lib/labels.ts';
+import type { BatchChannelAction } from '../lib/preferences.ts';
 import { FeedSkeleton } from './EmptyState.tsx';
 import { SourceCard, cadenceLabel } from './sources/SourceCard.tsx';
 import { SourcesTable } from './sources/SourcesTable.tsx';
@@ -27,6 +29,7 @@ interface SourcesViewProps {
   mutedChannels?: ReadonlySet<string>;
   onTogglePin?: (channelId: string) => void;
   onToggleMute?: (channelId: string) => void;
+  onBatchChannels?: (channelIds: readonly string[], action: BatchChannelAction) => void;
 }
 
 type SourceFilter = 'all' | 'active24h' | 'error' | 'broken' | 'pinned' | 'muted';
@@ -54,7 +57,7 @@ function matchesSourceFilter(
   }
 }
 
-/** 信息源目录（designeer.xyz 风格）：居中极简导语、单行胶囊筛选栏与三栏圆角卡片 / 表格视图。 */
+/** 信息源目录（designeer.xyz 风格）：居中极简导语、单行胶囊筛选栏与三栏圆角卡片 / TanStack 多维排序表格视图。 */
 export default function SourcesView({
   sources,
   onReload,
@@ -66,6 +69,7 @@ export default function SourcesView({
   mutedChannels,
   onTogglePin,
   onToggleMute,
+  onBatchChannels,
 }: SourcesViewProps) {
   const { channels } = sources;
   const now = sources.loadedAt;
@@ -101,8 +105,8 @@ export default function SourcesView({
     <button
       key={id}
       className={cn(
-        'surface inline-flex h-[30px] items-center rounded-full px-3.5 text-[13px] font-medium',
-        filter === id ? 'surface-primary text-white' : 'surface-outline text-muted-foreground hover:text-foreground',
+        'surface inline-flex h-[29px] items-center rounded-full px-3.5 text-[12.5px] font-medium',
+        filter === id ? 'surface-primary' : 'surface-outline text-muted-foreground hover:text-foreground',
       )}
       aria-pressed={filter === id}
       onClick={() => setFilter(id)}
@@ -113,11 +117,11 @@ export default function SourcesView({
 
   return (
     <div className="space-y-6">
-      <header className="mx-auto max-w-xl pt-3 pb-1 text-center">
-        <h1 className="text-[22px] leading-[1.32] font-semibold tracking-[-0.025em] text-foreground sm:text-[26px]">
-          精选公开信息源目录
+      <header className="pt-2">
+        <h1 className="font-[family-name:var(--display)] text-[20px] leading-tight font-semibold tracking-[-0.02em] text-foreground">
+          公开信息源目录
         </h1>
-        <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted-foreground">
+        <p className="mt-1 text-[13px] leading-[1.6] text-muted-foreground">
           {channels.length > 0 ? (
             <>
               已接入 <strong className="font-mono font-semibold text-foreground">{channels.length}</strong> 个频道（其中安全研究博客{' '}
@@ -125,7 +129,7 @@ export default function SourcesView({
               <strong className="font-mono font-semibold text-foreground">{healthy}</strong> 个抓取正常。
             </>
           ) : (
-            '来自官方接口、RSS / Atom 或公开页面，原样抓取，保留 30 天。'
+            '来自官方接口、RSS / Atom 或公开页面，零模型原样抓取，保留 30 天。'
           )}
         </p>
       </header>
@@ -177,28 +181,41 @@ export default function SourcesView({
                 )}
               </div>
 
-              <div className="layer-well inline-flex h-8 items-center gap-0.5 rounded-full p-1" role="group" aria-label="信息源视图">
-                <button
-                  className={cn(
-                    'inline-flex size-6.5 items-center justify-center rounded-full transition-colors',
-                    layout === 'cards' ? 'surface surface-outline text-foreground' : 'text-muted-foreground hover:text-foreground',
-                  )}
+              <ToggleGroup
+                type="single"
+                value={layout}
+                onValueChange={(next) => next && setLayout(next as 'cards' | 'table')}
+                aria-label="信息源视图"
+                spacing={1}
+                className="layer-well h-8 rounded-full p-1"
+              >
+                <ToggleGroupItem
+                  value="cards"
+                  aria-pressed={layout === 'cards'}
                   aria-label="卡片视图"
-                  onClick={() => setLayout('cards')}
+                  className={cn(
+                    'inline-flex !size-6.5 items-center justify-center !rounded-full !px-0 transition-colors',
+                    layout === 'cards'
+                      ? 'surface surface-outline !bg-transparent text-foreground'
+                      : '!bg-transparent text-muted-foreground hover:text-foreground',
+                  )}
                 >
                   <LayoutGrid className="size-3.5" />
-                </button>
-                <button
-                  className={cn(
-                    'inline-flex size-6.5 items-center justify-center rounded-full transition-colors',
-                    layout === 'table' ? 'surface surface-outline text-foreground' : 'text-muted-foreground hover:text-foreground',
-                  )}
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="table"
+                  aria-pressed={layout === 'table'}
                   aria-label="表格视图"
-                  onClick={() => setLayout('table')}
+                  className={cn(
+                    'inline-flex !size-6.5 items-center justify-center !rounded-full !px-0 transition-colors',
+                    layout === 'table'
+                      ? 'surface surface-outline !bg-transparent text-foreground'
+                      : '!bg-transparent text-muted-foreground hover:text-foreground',
+                  )}
                 >
                   <Table2 className="size-3.5" />
-                </button>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
 
               <button
                 className="surface surface-outline inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-45"
@@ -249,8 +266,10 @@ export default function SourcesView({
               pinnedChannels={pinnedChannels}
               mutedChannels={mutedChannels}
               refreshingChannelId={refreshingChannelId}
+              onOpenChannel={onOpenChannel}
               onTogglePin={onTogglePin}
               onToggleMute={onToggleMute}
+              onBatchChannels={onBatchChannels}
               onRefreshChannel={onRefreshChannel}
             />
           ) : (

@@ -1,10 +1,12 @@
 'use client';
 
 import { Check, Copy } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { toast } from 'sonner';
-import type { Category } from '#shared';
+import type { Category, FeedItem } from '#shared';
+import { highlightCodeTokens, resolveHighlightLang } from '../lib/code-highlight.ts';
+import type { HighlightedLines } from '../lib/code-highlight.ts';
 import { parseMarkdown } from '../lib/markdown.ts';
 import type { InlineNode, ListBlock } from '../lib/markdown.ts';
 import {
@@ -18,6 +20,7 @@ import {
 import type { BriefingBlock } from '../lib/markdown-briefing.ts';
 import type { ReaderFont, ReaderSize } from '../lib/preferences.ts';
 import { Inline, Lines, ProjectRatingStamp } from './markdown/InlineNodes.tsx';
+import { ReaderLookupProvider } from './markdown/ReaderLookupContext.tsx';
 import { StoryArticle } from './markdown/StoryArticle.tsx';
 
 export { inlinePlainText };
@@ -131,6 +134,23 @@ function SectionHeading({ id, nodes }: { id: string; nodes: InlineNode[] }) {
 
 function CodeFrame({ lang, text }: { lang: string; text: string }) {
   const [copied, setCopied] = useState(false);
+  const key = `${lang}::${text}`;
+  const [highlighted, setHighlighted] = useState<{ key: string; lines: HighlightedLines } | null>(null);
+  const tokens = highlighted?.key === key ? highlighted.lines : null;
+
+  useEffect(() => {
+    if (!resolveHighlightLang(lang) || !text) return;
+    let cancelled = false;
+    highlightCodeTokens(lang, text)
+      .then((lines) => {
+        if (!cancelled && lines) setHighlighted({ key, lines });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [lang, text, key]);
+
   const handleCopy = () => {
     navigator.clipboard?.writeText(text).then(() => {
       setCopied(true);
@@ -138,6 +158,7 @@ function CodeFrame({ lang, text }: { lang: string; text: string }) {
       setTimeout(() => setCopied(false), 1600);
     });
   };
+
   return (
     <div className="md-code-frame">
       <div className="md-code-bar">
@@ -148,7 +169,33 @@ function CodeFrame({ lang, text }: { lang: string; text: string }) {
         </button>
       </div>
       <pre className="md-code" data-lang={lang || undefined}>
-        <code>{text}</code>
+        <code>
+          {tokens
+            ? tokens.map((line, lineIdx) => (
+                <Fragment key={lineIdx}>
+                  {lineIdx > 0 && '\n'}
+                  {line.map((tok, tokIdx) =>
+                    tok.light || tok.dark ? (
+                      <span
+                        key={tokIdx}
+                        className="shiki-token"
+                        style={
+                          {
+                            '--shiki-light': tok.light,
+                            '--shiki-dark': tok.dark,
+                          } as CSSProperties
+                        }
+                      >
+                        {tok.content}
+                      </span>
+                    ) : (
+                      <Fragment key={tokIdx}>{tok.content}</Fragment>
+                    ),
+                  )}
+                </Fragment>
+              ))
+            : text}
+        </code>
       </pre>
     </div>
   );
@@ -303,6 +350,8 @@ export interface MarkdownProps {
   onToggleSaveStory?: (storyId: string) => void;
   focusCategory?: Category | null;
   storyTagsByIndex?: ReadonlyMap<number, readonly string[]>;
+  /** 可选一手信源上下文：悬停 CVE 令牌与外链时与 138 频道实时记录互相对照。 */
+  feedItems?: readonly FeedItem[];
 }
 
 /** 纸本专著 × 情报精工 Markdown 渲染：通过纯函数 AST 编排将五大资讯板块映射为声明式视图块。 */
@@ -316,22 +365,25 @@ export default function Markdown({
   onToggleSaveStory,
   focusCategory = null,
   storyTagsByIndex,
+  feedItems,
 }: MarkdownProps) {
   const blocks = useMemo(() => composeBriefingBlocks(parseMarkdown(raw), { hideLeadingH1 }), [raw, hideLeadingH1]);
 
   return (
-    <div className="markdown" data-reader-font={font} data-reader-size={size}>
-      {blocks.map((block, i) => (
-        <Block
-          key={i}
-          block={block}
-          reportId={reportId}
-          savedIds={savedStoryIds}
-          focusCategory={focusCategory}
-          storyTagsByIndex={storyTagsByIndex}
-          onToggleSave={onToggleSaveStory}
-        />
-      ))}
-    </div>
+    <ReaderLookupProvider items={feedItems}>
+      <div className="markdown" data-reader-font={font} data-reader-size={size}>
+        {blocks.map((block, i) => (
+          <Block
+            key={i}
+            block={block}
+            reportId={reportId}
+            savedIds={savedStoryIds}
+            focusCategory={focusCategory}
+            storyTagsByIndex={storyTagsByIndex}
+            onToggleSave={onToggleSaveStory}
+          />
+        ))}
+      </div>
+    </ReaderLookupProvider>
   );
 }

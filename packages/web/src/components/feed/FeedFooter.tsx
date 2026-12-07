@@ -85,7 +85,7 @@ export default function FeedFooter({
           </button>
           {onRefreshAll && (
             <button
-              className="keycap-btn inline-flex items-center text-[11.5px] font-medium disabled:opacity-45"
+              className="surface surface-primary inline-flex h-7 items-center rounded-full px-3.5 text-[11.5px] font-medium disabled:opacity-45"
               onClick={onRefreshAll}
               disabled={refreshingAll}
             >

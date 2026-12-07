@@ -74,6 +74,22 @@ npx wrangler secret put NVD_API_KEY --config wrangler.cloudflare.jsonc   # 可�
 想立刻看到内容：所有者登录后在「信源速递」点「立即抓取」，或用 `INGEST_TOKEN` 调 `POST /api/feed/refresh`。
 一次请求有子请求上限，会先抓最久没更新的约 30 个频道（预算 40 个子请求），剩下的交给定时任务或再点一次。
 
+### 程序直连投递（可选）
+
+让 Bot、脚本或其他 Agent 不经 Google Drive、直接调 `POST /api/reports` 导入日报，需要先设置一个随机长令牌（不设置时这条路径关闭）：
+
+```sh
+npx wrangler secret put INGEST_TOKEN --config wrangler.cloudflare.jsonc   # 例如 openssl rand -hex 32 的输出
+```
+
+调用方以服务端身份请求（不要带浏览器 `Origin` 头）：
+
+```sh
+curl -X POST https://<你的站点>/api/reports \
+  -H "Authorization: Bearer $INGEST_TOKEN" -H "Content-Type: application/json" \
+  -d '{"date":"2026-10-17","topic":"全球技术社区","raw":"# 2026-10-17 全球技术社区日报\n..."}'
+```
+
 ## 4. 给 Google Apps Script 创建服务令牌
 
 1. Zero Trust → Access → 服务凭据（Service credentials）→ 服务令牌 → 创建。

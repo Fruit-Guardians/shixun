@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <radialGradient id="sky" cx="68%" cy="72%" r="82%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="32%" stop-color="#dbeafe" />
+      <stop offset="68%" stop-color="#60a5fa" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </radialGradient>
+    <radialGradient id="bloom" cx="24%" cy="24%" r="62%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.78" />
+      <stop offset="55%" stop-color="#818cf8" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="c">
+      <rect width="32" height="32" rx="16" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="32" height="32" rx="16" fill="url(#sky)" />
+    <rect width="32" height="32" rx="16" fill="url(#bloom)" />
+    <g shape-rendering="crispEdges">
+      <rect x="6" y="5" width="3" height="3" fill="#3b82f6" fill-opacity="0.55" />
+      <rect x="4" y="8" width="3" height="3" fill="#2563eb" fill-opacity="0.5" />
+      <rect x="14" y="10" width="3" height="3" fill="#ffffff" fill-opacity="0.6" />
+      <rect x="17" y="13" width="3" height="3" fill="#ffffff" fill-opacity="0.78" />
+      <rect x="14" y="16" width="3" height="3" fill="#ffffff" fill-opacity="0.82" />
+      <rect x="17" y="16" width="3" height="3" fill="#ffffff" fill-opacity="0.9" />
+      <rect x="20" y="19" width="3" height="3" fill="#ede9fe" fill-opacity="0.8" />
+    </g>
+    <path d="M21.8 10.4A8.2 8.2 0 1 0 23.6 17.8" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round" />
+    <circle cx="23.2" cy="10.2" r="2" fill="#ffffff" fill-opacity="0.7" />
+  </g>
+</svg>

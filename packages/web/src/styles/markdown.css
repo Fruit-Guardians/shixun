@@ -1,0 +1,885 @@
+/* ============================================================================
+ * 拾讯纸本专著级排版系统（Swiss Monograph & Hanging-Index Editorial Grid）
+ * 准则：不套盒子、不贴彩色胶囊、不用 AI 图标；仅凭网格轴线、留白、字重对比与 1px 墨线立住秩序。
+ * ============================================================================ */
+.markdown {
+  --md-prose-font: -apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --md-gutter: 2.75rem;
+  font-family: var(--md-prose-font);
+  font-size: 16px;
+  line-height: 1.9;
+  letter-spacing: -0.003em;
+  color: color-mix(in srgb, var(--foreground) 88%, transparent);
+  overflow-wrap: anywhere;
+  max-width: 680px;
+}
+.markdown[data-reader-font='mono'] {
+  --md-prose-font: var(--mono);
+  letter-spacing: -0.015em;
+}
+.markdown[data-reader-font='serif'] {
+  --md-prose-font: 'Iowan Old Style', 'Charter', 'Palatino', Georgia, 'Songti SC', 'Noto Serif SC', 'STSong', serif;
+  letter-spacing: 0.004em;
+}
+.markdown[data-reader-size='sm'] {
+  font-size: 14.75px;
+  line-height: 1.85;
+}
+.markdown[data-reader-size='lg'] {
+  font-size: 17.5px;
+  line-height: 1.95;
+}
+
+.markdown h1 {
+  margin: 0 0 1.5rem;
+  font-family: var(--md-prose-font);
+  font-size: 1.75em;
+  line-height: 1.28;
+  color: var(--foreground);
+  font-weight: 700;
+  letter-spacing: -0.026em;
+}
+
+/* 章节分界：宽阔顶距 + 细墨顶线 + 左侧悬挂等宽章节号 */
+.markdown h2 {
+  margin: 3.75rem 0 1.4rem;
+  padding-top: 1.35rem;
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  font-family: var(--md-prose-font);
+  font-size: 1.24em;
+  line-height: 1.38;
+  color: var(--foreground);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  scroll-margin-top: 5.5rem;
+}
+.markdown > h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.markdown h2.md-chapter {
+  display: grid;
+  grid-template-columns: var(--md-gutter) minmax(0, 1fr);
+  align-items: baseline;
+}
+.markdown .md-chapter-no {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--muted-foreground) 72%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.markdown .md-chapter-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.markdown .md-chapter-note {
+  font-size: 12.5px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted-foreground);
+}
+
+.markdown h3 {
+  margin: 1.85rem 0 0.65rem;
+  font-family: var(--md-prose-font);
+  font-size: 1.1em;
+  line-height: 1.48;
+  color: var(--foreground);
+  font-weight: 660;
+  letter-spacing: -0.016em;
+  scroll-margin-top: 5.5rem;
+}
+
+/* 分组小标（如「AI 圈」「安全领域」）—— 对齐正文主轴，极简字重区分 */
+.markdown h4 {
+  margin: 2rem 0 0.75rem;
+  padding-left: var(--md-gutter);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+
+.markdown > p {
+  margin: 0 0 1rem;
+  padding-left: var(--md-gutter);
+}
+.markdown p {
+  margin: 0 0 0.95rem;
+}
+.markdown strong {
+  color: var(--foreground);
+  font-weight: 640;
+}
+.markdown em {
+  font-style: italic;
+  color: var(--foreground);
+}
+.markdown del {
+  color: var(--muted-foreground);
+}
+
+/* 行内链接、智能信源引文令牌 (𝕏 / GH / arXiv / HF)、CVE 令牌与量化指标 */
+.markdown a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3.5px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--foreground) 28%, transparent);
+  transition:
+    color 140ms ease,
+    text-decoration-color 140ms ease;
+}
+.markdown a:hover {
+  color: var(--signal);
+  text-decoration-color: var(--signal);
+}
+.markdown a.md-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  max-width: 100%;
+  vertical-align: baseline;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding: 1px 6.5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--well) 55%, var(--background));
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--muted-foreground);
+  text-decoration: none;
+  word-break: break-all;
+  transition:
+    color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+.markdown a.md-url:hover {
+  color: var(--foreground);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 26%, transparent);
+}
+.markdown .md-cite-prefix {
+  font-weight: 650;
+  color: var(--foreground);
+  flex-shrink: 0;
+}
+.markdown .md-cite-arrow {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition:
+    transform 150ms ease,
+    opacity 150ms ease;
+}
+.markdown a.md-url:hover .md-cite-arrow {
+  opacity: 0.9;
+  transform: translate(1px, -1px);
+}
+.markdown a.md-mention {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+.markdown a.md-mention:hover {
+  color: var(--signal);
+  text-decoration-color: var(--signal);
+}
+
+/* CVE / GHSA 一键复制精工令牌（微红状态点 + 细虚线底边，不套厚重底盒） */
+.markdown .md-token-cve {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0 2px;
+  font-family: var(--mono);
+  font-size: 0.88em;
+  font-weight: 600;
+  color: var(--foreground);
+  border-bottom: 1px dashed color-mix(in srgb, var(--danger) 55%, transparent);
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease;
+}
+.markdown .md-token-cve:hover {
+  color: var(--danger);
+  border-bottom-color: var(--danger);
+}
+.markdown .md-token-cve-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 9999px;
+  background: var(--danger);
+  flex-shrink: 0;
+}
+
+/* 量化指标与技术倍率（+10.4%、10–31×、501B MoE、$242k）：切换等宽数字与极细底刻线 */
+.markdown .md-token-metric {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.markdown code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--wash);
+  color: var(--foreground);
+}
+
+/* 旁注：仅用浅灰字色表达退后感，不加背景盒 */
+.markdown p.tone-source,
+.markdown p.tone-aside {
+  font-size: 0.85em;
+  line-height: 1.75;
+  color: color-mix(in srgb, var(--muted-foreground) 85%, transparent);
+}
+.markdown > p.tone-aside,
+.markdown > p.tone-source {
+  margin: 1.15rem 0;
+  padding-left: var(--md-gutter);
+}
+
+/* ============================================================================
+ * ① 重点动态情报档案条目 (.md-story) —— 悬挂编号 + 3格信号强度仪 + 领域与页内收藏
+ * ============================================================================ */
+.markdown .md-story {
+  display: grid;
+  grid-template-columns: var(--md-gutter) minmax(0, 1fr);
+  align-items: start;
+  padding: 1.75rem 0;
+  border-bottom: 1px dashed var(--line-strong);
+  transition: opacity 200ms ease;
+}
+.markdown .md-story.is-dimmed {
+  opacity: 0.26;
+}
+.markdown .md-story.is-dimmed:hover {
+  opacity: 0.88;
+}
+.markdown .md-story:first-of-type {
+  padding-top: 0.5rem;
+}
+.markdown .md-story-gutter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding-top: 0.15rem;
+  user-select: none;
+}
+.markdown .md-story-no {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: color-mix(in srgb, var(--muted-foreground) 72%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3 格递增信号强度仪（Leica / 精密仪表风，仅在百万级爆款时点亮暖琥珀色） */
+.markdown .md-heat-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+.markdown .md-heat-meter > span {
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--foreground) 13%, transparent);
+}
+.markdown .md-heat-meter > span:nth-child(1) {
+  height: 4px;
+}
+.markdown .md-heat-meter > span:nth-child(2) {
+  height: 7px;
+}
+.markdown .md-heat-meter > span:nth-child(3) {
+  height: 10px;
+}
+.markdown .md-heat-meter > span.is-on {
+  background: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+.markdown .md-heat-meter[data-heat='3'] > span.is-on {
+  background: var(--warn);
+}
+
+.markdown .md-story-col {
+  min-width: 0;
+}
+.markdown .md-story-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+.markdown .md-story-domains {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.markdown .md-domain-tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  color: color-mix(in srgb, var(--muted-foreground) 78%, transparent);
+}
+.markdown .md-domain-tag + .md-domain-tag::before {
+  content: '·';
+  margin-right: 0.45rem;
+  opacity: 0.5;
+}
+.markdown .md-story-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted-foreground);
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    color 150ms ease;
+}
+.markdown .md-story:hover .md-story-save,
+.markdown .md-story-save:focus-visible,
+.markdown .md-story-save.is-saved {
+  opacity: 1;
+}
+.markdown .md-story-save:hover {
+  color: var(--foreground);
+}
+.markdown .md-story-save.is-saved {
+  color: var(--signal);
+}
+
+.markdown .md-story h3 {
+  margin: 0;
+  font-size: 1.11em;
+  line-height: 1.46;
+  font-weight: 670;
+  letter-spacing: -0.018em;
+  color: var(--foreground);
+}
+.markdown .md-story-byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  margin-top: 0.35rem;
+  font-size: 0.83em;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.markdown .md-story-body {
+  margin-top: 0.8rem;
+  font-size: 0.98em;
+  line-height: 1.9;
+  color: color-mix(in srgb, var(--foreground) 88%, transparent);
+}
+.markdown .md-story-body p {
+  margin: 0 0 0.65rem;
+}
+.markdown .md-story-body p:last-child {
+  margin-bottom: 0;
+}
+
+/* 「关注点 —」经典书页墨线边注（无背景色块、无图标） */
+.markdown .md-story-marginalia {
+  margin-top: 0.9rem;
+  padding-left: 0.9rem;
+  border-left: 1.5px solid color-mix(in srgb, var(--foreground) 32%, transparent);
+}
+.markdown .md-marginalia-text {
+  margin: 0;
+  font-size: 0.92em;
+  line-height: 1.82;
+  color: color-mix(in srgb, var(--foreground) 82%, transparent);
+}
+.markdown .md-marginalia-text + .md-marginalia-text {
+  margin-top: 0.5rem;
+}
+.markdown .md-marginalia-lead {
+  font-weight: 650;
+  color: var(--foreground);
+}
+
+/* 条目考据尾注（原始帖 / 相关链接 / 热度） */
+.markdown .md-story-apparatus {
+  margin-top: 0.9rem;
+}
+
+/* ============================================================================
+ * 严格对齐的字段表 (.md-fields / .md-apparatus)
+ * ============================================================================ */
+.markdown > .md-fields {
+  padding-left: var(--md-gutter);
+}
+.markdown .md-fields {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.95rem;
+}
+.markdown .md-apparatus {
+  gap: 0.3rem;
+  margin: 0;
+}
+.markdown .md-field {
+  display: grid;
+  grid-template-columns: 4.9rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.65rem;
+  font-size: 0.93em;
+  line-height: 1.78;
+}
+.markdown .md-apparatus .md-field {
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  font-size: 0.8em;
+  line-height: 1.65;
+}
+.markdown .md-label {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--muted-foreground) 75%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.markdown .md-apparatus .md-label {
+  font-size: 11px;
+}
+.markdown .md-field-thesis .md-value {
+  color: var(--foreground);
+  font-weight: 520;
+}
+.markdown .md-field-strong .md-label {
+  color: var(--foreground);
+}
+.markdown .md-field-strong .md-value {
+  color: var(--foreground);
+}
+.markdown .md-value {
+  min-width: 0;
+}
+.markdown .md-apparatus .md-value {
+  color: var(--muted-foreground);
+}
+.markdown .md-line {
+  margin: 0;
+  font-size: 0.93em;
+  line-height: 1.78;
+}
+.markdown .tone-meta .md-value,
+.markdown .md-line.tone-meta,
+.markdown .tone-source .md-value,
+.markdown .md-line.tone-source {
+  color: var(--muted-foreground);
+}
+
+/* ============================================================================
+ * 列表系统：人物信源名录 (.md-list-voices)、交锋与项目规格 (.md-list-entries)、十分钟速览笺 (.md-tearsheet)
+ * ============================================================================ */
+.markdown .md-list {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+.markdown .md-list .md-list {
+  margin: 0.45rem 0 0;
+}
+
+.markdown .md-ledger-grid {
+  display: grid;
+  grid-template-columns: var(--md-gutter) minmax(0, 1fr);
+  align-items: baseline;
+}
+.markdown .md-hang-no {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--muted-foreground) 68%, transparent);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.markdown .md-ledger-main {
+  min-width: 0;
+}
+
+.markdown .md-item-lead-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.6rem;
+}
+
+/* 开源项目星级印记（★★★ 重点推荐 / ★★☆ 值得跟进） */
+.markdown .md-project-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+.markdown .md-rating-stars {
+  letter-spacing: 0.06em;
+  color: var(--foreground);
+}
+
+/* 1. 结构化条目列表（③ 热门技术讨论 / ④ 值得关注的开源项目） */
+.markdown ol.md-list-entries > li {
+  padding: 1.25rem 0;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.markdown ol.md-list-entries > li:first-child {
+  padding-top: 0.35rem;
+}
+.markdown ol.md-list-entries > li:last-child {
+  border-bottom: 0;
+}
+.markdown ol.md-list-entries > li .md-item-lead {
+  font-size: 1.02em;
+  line-height: 1.48;
+  font-weight: 660;
+  color: var(--foreground);
+}
+.markdown ol.md-list-entries > li .md-fields:last-child {
+  margin-bottom: 0;
+}
+
+/* 未编号历史日报讨论/项目条目（对齐同一主轴） */
+.markdown .md-unnumbered-entry {
+  padding: 1.25rem 0 1.25rem var(--md-gutter);
+  border-bottom: 1px dashed var(--line-strong);
+}
+.markdown .md-unnumbered-entry .md-item-lead-row {
+  margin-bottom: 0.55rem;
+}
+.markdown .md-entry-heading {
+  margin: 0;
+  padding-left: 0;
+  font-family: var(--md-prose-font);
+  font-size: 1.02em;
+  line-height: 1.48;
+  letter-spacing: -0.012em;
+  font-weight: 660;
+  color: var(--foreground);
+}
+.markdown .md-entry-subnote {
+  margin: -0.2rem 0 0.5rem;
+  font-size: 0.84em;
+  color: var(--muted-foreground);
+}
+.markdown .md-unnumbered-entry > .md-fields:last-child {
+  margin-bottom: 0;
+}
+
+/* 2. 紧凑编号名录（⑤ 优质博主） */
+.markdown ol.md-list-ledger > li {
+  padding: 0.65rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+.markdown ol.md-list-ledger > li:last-child {
+  border-bottom: 0;
+}
+
+/* 3. ② 核心博主人物名录（单字母活字墨印 + 长期关注角戳） */
+.markdown > ul.md-list-voices {
+  padding-left: var(--md-gutter);
+}
+.markdown ul.md-list-voices > li {
+  position: relative;
+  margin: 0 0 0.8rem;
+  padding-left: 1.65rem;
+  line-height: 1.85;
+}
+.markdown ul.md-list-voices > li:last-child {
+  margin-bottom: 0;
+}
+.markdown .md-voice-monogram {
+  position: absolute;
+  left: 0;
+  top: 0.34em;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  color: var(--muted-foreground);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.markdown .md-voice-stamp {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0 5px;
+  border-radius: 4px;
+  vertical-align: 1px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* 4. 通用无序列表 */
+.markdown > ul.md-list-bullets {
+  padding-left: var(--md-gutter);
+}
+.markdown ul.md-list-bullets > li {
+  position: relative;
+  margin: 0 0 0.72rem;
+  padding-left: 1rem;
+  line-height: 1.85;
+}
+.markdown ul.md-list-bullets > li::before {
+  content: '–';
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--mono);
+  color: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+}
+.markdown ul.md-list-bullets > li:last-child {
+  margin-bottom: 0;
+}
+
+/* 5. 「如果我今天只有 10 分钟」工程制图十字角标速览笺 (.md-tearsheet) */
+.markdown .md-tearsheet {
+  position: relative;
+  margin: 3.5rem 0 1.75rem;
+  padding: 1.5rem 1.45rem 1.35rem;
+  background: color-mix(in srgb, var(--well) 36%, transparent);
+  border: 1px solid var(--line-strong);
+}
+.markdown .md-tearsheet > h2.md-chapter-digest {
+  margin: 0 0 1.1rem;
+  padding-top: 0;
+  padding-bottom: 0.85rem;
+  border-top: 0;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.markdown .md-tearsheet ol.md-list-tearsheet {
+  margin-bottom: 0;
+}
+.markdown .md-tearsheet ol.md-list-tearsheet > li {
+  padding: 0.7rem 0;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.markdown .md-tearsheet ol.md-list-tearsheet > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.markdown .md-tearsheet .md-unnumbered-entry:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.markdown .md-tearsheet-corner {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+}
+.markdown .md-tearsheet-corner.is-tl {
+  top: -1px;
+  left: -1px;
+  border-top: 1.5px solid var(--foreground);
+  border-left: 1.5px solid var(--foreground);
+}
+.markdown .md-tearsheet-corner.is-tr {
+  top: -1px;
+  right: -1px;
+  border-top: 1.5px solid var(--foreground);
+  border-right: 1.5px solid var(--foreground);
+}
+.markdown .md-tearsheet-corner.is-bl {
+  bottom: -1px;
+  left: -1px;
+  border-bottom: 1.5px solid var(--foreground);
+  border-left: 1.5px solid var(--foreground);
+}
+.markdown .md-tearsheet-corner.is-br {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 1.5px solid var(--foreground);
+  border-right: 1.5px solid var(--foreground);
+}
+
+/* 引用块、代码块与表格：全部对齐正文主轴 */
+.markdown > blockquote,
+.markdown > .md-code-frame,
+.markdown > .md-table,
+.markdown > hr {
+  margin-left: var(--md-gutter);
+}
+.markdown blockquote {
+  margin-top: 1.1rem;
+  margin-bottom: 1.25rem;
+  padding-left: 1rem;
+  border-left: 1.5px solid color-mix(in srgb, var(--foreground) 32%, transparent);
+  color: color-mix(in srgb, var(--foreground) 76%, transparent);
+}
+.markdown blockquote p {
+  padding-left: 0;
+}
+.markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown .md-code-frame {
+  margin-top: 1.1rem;
+  margin-bottom: 1.3rem;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.markdown .md-code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0.85rem;
+  border-bottom: 1px dashed var(--line-strong);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+.markdown .md-code-lang {
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+}
+.markdown .md-code-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  transition: color 140ms ease;
+}
+.markdown .md-code-copy:hover {
+  color: var(--foreground);
+}
+.markdown pre.md-code {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  line-height: 1.7;
+  font-variant-ligatures: contextual;
+  color: var(--foreground);
+}
+.markdown pre.md-code code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+.markdown .md-table {
+  margin-top: 1.1rem;
+  margin-bottom: 1.3rem;
+  overflow-x: auto;
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+.markdown .md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88em;
+  line-height: 1.65;
+}
+.markdown .md-table th,
+.markdown .md-table td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.markdown .md-table th {
+  font-family: var(--mono);
+  font-size: 0.84em;
+  color: var(--muted-foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.markdown .md-table tr:last-child td {
+  border-bottom: 0;
+}
+.markdown hr {
+  margin-top: 2.5rem;
+  margin-bottom: 2.5rem;
+  border: 0;
+  border-top: 1px dashed var(--line-strong);
+}
+
+@media (max-width: 768px) {
+  .markdown {
+    --md-gutter: 0px;
+    font-size: 15.25px;
+  }
+  .markdown h2.md-chapter {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .markdown .md-story {
+    display: block;
+    padding: 1.4rem 0;
+  }
+  .markdown .md-story-gutter {
+    margin-bottom: 0.2rem;
+  }
+  .markdown .md-ledger-grid {
+    grid-template-columns: 1.85rem minmax(0, 1fr);
+  }
+  .markdown .md-field,
+  .markdown .md-apparatus .md-field {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+}
+
+@media print {
+  header, aside, .reading-progress, [data-slot='sidebar'] { display: none !important; }
+}
+
+/* 日报条目与章节锚点：跳转时让标题停在 52px 吸顶栏下方，而不是被它盖住。 */
+[id^='story-'],
+[id^='section-'] {
+  scroll-margin-top: 72px;
+}

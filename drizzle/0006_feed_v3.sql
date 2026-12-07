@@ -1,0 +1,2 @@
+ALTER TABLE `feed_channels` ADD `consecutive_failures` integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+CREATE INDEX `feed_items_channel_published_idx` ON `feed_items` (`channel`,`published_at`,`id`);

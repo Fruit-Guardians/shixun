@@ -162,6 +162,19 @@ export async function findReportState(db: D1Database, id: string): Promise<{ has
   return row ? { hash: String(row.hash), revision: Number(row.revision) } : null;
 }
 
+/** 按日期与专题查找既有刊期槽位，使同日重跑的新 Drive 文件或跨通道投递自动归并为同一期的历史版本。 */
+export async function findReportSlot(
+  db: D1Database,
+  date: string,
+  topic: ReportTopic,
+): Promise<{ id: string; hash: string; revision: number } | null> {
+  const row = await db
+    .prepare('SELECT id, hash, revision FROM reports WHERE date = ? AND topic = ? ORDER BY imported_at DESC, rowid DESC LIMIT 1')
+    .bind(date, topic)
+    .first<{ id: string; hash: string; revision: number }>();
+  return row ? { id: String(row.id), hash: String(row.hash), revision: Number(row.revision) } : null;
+}
+
 export async function existsForDateTopic(db: D1Database, date: string, topic: ReportTopic): Promise<boolean> {
   return (await db.prepare('SELECT 1 AS found FROM reports WHERE date = ? AND topic = ? LIMIT 1').bind(date, topic).first()) !== null;
 }
@@ -182,7 +195,7 @@ const ARCHIVE_PREVIOUS = 'INSERT INTO report_versions (id,report_id,raw,hash,sav
 
 /** 版本号在库内递增：并发写入同一期时各自拿到不同的版本号。 */
 const UPSERT = `INSERT INTO reports (${REPORT_COLUMNS},hash) VALUES (?,?,?,?,?,?,?,?,1,?)
-ON CONFLICT(id) DO UPDATE SET date=excluded.date,title=excluded.title,topic=excluded.topic,raw=excluded.raw,hash=excluded.hash,source=excluded.source,source_file_id=excluded.source_file_id,imported_at=excluded.imported_at,revision=reports.revision+1`;
+ON CONFLICT(id) DO UPDATE SET date=excluded.date,title=excluded.title,topic=excluded.topic,raw=excluded.raw,hash=excluded.hash,source=excluded.source,source_file_id=COALESCE(excluded.source_file_id,reports.source_file_id),imported_at=excluded.imported_at,revision=reports.revision+1`;
 
 /**
  * 原子地：先在库内把当前版本复制进历史（全文不经过 Worker），再写入新版本及其派生数据。

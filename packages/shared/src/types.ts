@@ -131,6 +131,10 @@ export interface IngestResult {
   status: IngestStatus;
   hash: string;
   revision: number;
+  /** 本次解析出的「① 昨日重要动态」卡片数。 */
+  storiesCount?: number;
+  /** 非阻断结构体检告警（例如原文已归档但拆出 0 张卡片）。 */
+  warnings?: string[];
 }
 
 export interface ReportsResponse {

@@ -212,7 +212,8 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
       dispatch({ type: 'show-edition', id: result.id });
       closeReport();
       setModal(null);
-      toast(result.status === 'unchanged' ? '内容相同，已复用现有日报' : '日报已保存，并通过全文回读校验');
+      if (result.warnings?.length) toast.warning(result.warnings[0]);
+      else toast(result.status === 'unchanged' ? '内容相同，已复用现有日报' : `日报已保存（解析 ${result.storiesCount ?? 0} 则动态），并通过全文回读校验`);
     },
     [importReport, closeReport],
   );
@@ -222,22 +223,23 @@ export default function App({ initial, initialFeed, api = defaultApi }: AppProps
       let lastId = '';
       let savedCount = 0;
       let unchangedCount = 0;
+      let warningCount = 0;
       for (const input of inputs) {
         const result = await importReport(input);
         lastId = result.id;
         if (result.status === 'unchanged') unchangedCount++;
         else savedCount++;
+        if (result.warnings?.length) warningCount++;
       }
       if (lastId) dispatch({ type: 'show-edition', id: lastId });
       closeReport();
       setModal(null);
-      toast(
+      const msg =
         inputs.length === 1
-          ? unchangedCount === 1
-            ? '内容相同，已复用现有日报'
-            : '日报已保存，并通过全文回读校验'
-          : `批量导入完成：新增/更新 ${savedCount} 份，复用相同内容 ${unchangedCount} 份`,
-      );
+          ? unchangedCount === 1 ? '内容相同，已复用现有日报' : '日报已保存，并通过全文回读校验'
+          : `批量导入完成：新增/更新 ${savedCount} 份，复用相同内容 ${unchangedCount} 份`;
+      if (warningCount > 0) toast.warning(`${msg}（其中 ${warningCount} 份未拆出动态卡片，请检查 ① 章节格式）`);
+      else toast(msg);
     },
     [importReport, closeReport],
   );

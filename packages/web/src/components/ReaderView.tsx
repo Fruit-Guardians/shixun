@@ -2,7 +2,7 @@
 
 import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { CATEGORIES, sectionsFor } from '#shared';
+import { CATEGORIES, isTenMinHeading, sectionsFor } from '#shared';
 import type { Category, FeedItem, ReportSummary } from '#shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { useLocalStore } from '../hooks/useLocalStore.ts';
 import type { ReportText } from '../hooks/useReportText.ts';
 import { useReadingProgress } from '../hooks/useScroll.ts';
-import { readMinutes, tocLabel } from '../lib/format.ts';
+import { readMinutes } from '../lib/format.ts';
 import { topicLabel } from '../lib/labels.ts';
 import { parseMarkdown } from '../lib/markdown.ts';
 import { inlinePlainText } from '../lib/markdown-briefing.ts';
@@ -84,7 +84,7 @@ export default function ReaderView({
   }, [report.stories]);
 
   const tenMinSection = useMemo(
-    () => sections.find((s) => /^(?:如果我今天只有|只有\s*10\s*分钟)/.test(tocLabel(s.label))),
+    () => sections.find((s) => isTenMinHeading(s.label)),
     [sections],
   );
 

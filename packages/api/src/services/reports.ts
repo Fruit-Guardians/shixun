@@ -1,4 +1,14 @@
-import { DIGEST_VERSION, DRIVE_FOLDER_ID, MAX_LISTED_VERSIONS, TOPICS, digestFor, reportSummary, storyMatches, validateImport } from '#shared';
+import {
+  DIGEST_VERSION,
+  DRIVE_FOLDER_ID,
+  MAX_LISTED_VERSIONS,
+  TOPICS,
+  digestFor,
+  inspectReportWarnings,
+  reportSummary,
+  storyMatches,
+  validateImport,
+} from '#shared';
 import type {
   IngestResult,
   Report,
@@ -14,6 +24,7 @@ import {
   deleteReportRows,
   existsForDateTopic,
   findReport,
+  findReportSlot,
   findReportState,
   findVersion,
   readBack,
@@ -157,24 +168,59 @@ export async function getArchive(db: D1Database, seeds: readonly Report[], now: 
 }
 
 /**
- * 校验 → 内容去重 → 保留旧版本 → 写入（含派生数据）→ 全文回读。
+ * 校验 → 同日同专题槽位归并 → 内容去重 → 保留旧版本 → 写入（含派生数据）→ 全文回读。
  * 相同内容不会重复写入；任何一步失败都不会留下半份数据。
  */
 export async function ingestReport(db: D1Database, input: unknown, now: Date, options: ValidateImportOptions = {}): Promise<IngestResult> {
-  const data = validateImport(input, options);
-  const [hash, existing] = await Promise.all([sha256Hex(data.raw), findReportState(db, data.id)]);
-  if (existing?.hash === hash) return { id: data.id, status: 'unchanged', hash, revision: existing.revision };
-  return writeVerified(db, data, hash, existing !== null, now);
+  const parsed = validateImport(input, options);
+  const [hash, byId, bySlot] = await Promise.all([
+    sha256Hex(parsed.raw),
+    findReportState(db, parsed.id),
+    findReportSlot(db, parsed.date, parsed.topic),
+  ]);
+  const existing = byId ? { id: parsed.id, ...byId } : bySlot;
+  const data = existing ? { ...parsed, id: existing.id } : parsed;
+  const digest = digestFor(data);
+  const warnings = inspectReportWarnings(data.raw, digest);
+
+  if (existing?.hash === hash) {
+    return {
+      id: data.id,
+      status: 'unchanged',
+      hash,
+      revision: existing.revision,
+      storiesCount: digest.stories.length,
+      warnings,
+    };
+  }
+  return writeVerified(db, data, hash, existing !== null, now, digest, warnings);
 }
 
 /** 写入一个新版本并回读校验；版本号以库内递增后的值为准。 */
-async function writeVerified(db: D1Database, data: ValidatedImport, hash: string, existed: boolean, now: Date): Promise<IngestResult> {
+async function writeVerified(
+  db: D1Database,
+  data: ValidatedImport,
+  hash: string,
+  existed: boolean,
+  now: Date,
+  precomputedDigest?: ReportDigest,
+  precomputedWarnings?: string[],
+): Promise<IngestResult> {
   const savedAt = now.toISOString();
-  await saveReport(db, { ...data, hash, importedAt: savedAt }, digestFor(data), DIGEST_VERSION, savedAt);
+  const digest = precomputedDigest ?? digestFor(data);
+  const warnings = precomputedWarnings ?? inspectReportWarnings(data.raw, digest);
+  await saveReport(db, { ...data, hash, importedAt: savedAt }, digest, DIGEST_VERSION, savedAt);
 
   const stored = await readBack(db, data.id);
   if (stored?.raw !== data.raw || stored?.hash !== hash) throw new ReadbackMismatchError();
-  return { id: data.id, status: existed ? 'updated' : 'created', hash, revision: stored.revision };
+  return {
+    id: data.id,
+    status: existed ? 'updated' : 'created',
+    hash,
+    revision: stored.revision,
+    storiesCount: digest.stories.length,
+    warnings,
+  };
 }
 
 /** 一期的当前版本与历史版本。种子没有历史；不存在（或已被取代的旧种子）返回 null。 */

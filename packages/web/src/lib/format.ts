@@ -17,7 +17,7 @@ export function monthDay(date: string | undefined): [string, string] {
 
 /** 目录里不需要重复的 ①②③ 序号。 */
 export function tocLabel(label: string): string {
-  return label.replace(/^[①②③④⑤⑥]\s*/, '');
+  return label.replace(/^[①②③④⑤⑥⑦]\s*/, '');
 }
 
 /** 相对时间：「刚刚」「12 分钟前」「3 小时前」「5 天前」；超过 30 天显示日期。now 由调用方传入，便于测试与水合一致。 */

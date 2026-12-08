@@ -293,3 +293,64 @@ test('smart citations, entity token splitting, heat levels and chapter headings 
     isDigest: false,
   });
 });
+
+test('anti-drift AST compiler handles colon-inside-bold, unindented list fields, numbered tearsheets and standard prompt template', () => {
+  assert.equal(toLine('**作者：** Steve @sweis').label, '作者');
+  assert.equal(toLine('**热度：** 极高（1.5M views）').tone, 'meta');
+  assert.equal(toLine('**原始帖：** https://x.com/sweis/status/1').tone, 'source');
+
+  const raw = [
+    '# 2026-10-18 全球技术社区日报',
+    '',
+    '（固定 UTC-8 时间窗口：2026-10-18 00:00–24:00）',
+    '',
+    '## ① 昨日重要动态',
+    '1、**标题：** **第一条动态**',
+    '   - **作者：** @sweis',
+    '   - **发生了什么：** 摘要一。',
+    '',
+    '## ④ 开源项目',
+    '1. **acme/agent**',
+    '**GitHub：** https://github.com/acme/agent',
+    '**核心功能：** 混合推理框架',
+    '**推荐：** 高（值得实测）',
+    '',
+    '2. **acme/sandbox**',
+    '**GitHub**：https://github.com/acme/sandbox',
+    '**推荐**：中高（持续跟进）',
+    '',
+    '## ⑥ 只有 10 分钟，最值得看的 X 原帖',
+    '1. **速览一**（@sweis）— 必看理由：https://x.com/sweis/status/1',
+    '',
+    '以上内容基于 2026-10-18（固定 UTC-8）检索整理。',
+  ].join('\n');
+
+  const ast = parseMarkdown(raw);
+  const storyIds = ast.filter((b) => b.type === 'story').map((b) => b.id);
+  assert.deepEqual(
+    storyIds,
+    storiesFor({ id: 'x', date: '2026-10-18', topic: '全球技术社区', raw }).map((s) => `story-${s.index}`),
+  );
+
+  const composed = composeBriefingBlocks(ast, { hideLeadingH1: true });
+  assert.deepEqual(
+    composed.map((b) => b.type),
+    ['p', 'h2', 'story', 'h2', 'list', 'tearsheet', 'p'],
+  );
+
+  const projectList = composed[4];
+  assert.ok(projectList.type === 'list' && projectList.ordered);
+  assert.equal(projectList.items.length, 2);
+  assert.deepEqual(extractProjectRating(projectList.items[0].lines), { stars: '★★★', label: '重点推荐' });
+  assert.deepEqual(extractProjectRating(projectList.items[1].lines), { stars: '★★☆', label: '值得跟进' });
+
+  const sheet = composed[5];
+  assert.ok(sheet.type === 'tearsheet');
+  assert.deepEqual(parseChapterHeading(sheet.headingNodes), {
+    kind: 'chapter',
+    num: '10m',
+    title: '只有 10 分钟，最值得看的 X 原帖',
+    note: null,
+    isDigest: true,
+  });
+});

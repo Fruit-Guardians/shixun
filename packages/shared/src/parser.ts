@@ -29,19 +29,26 @@ export function tagsFor(text: string): string[] {
   return tags.length ? tags : [FALLBACK_TAG];
 }
 
-const SECTION_HEADING = /^[①②③④⑤⑥]|^如果我今天只有|^只有\s*10\s*分钟/;
+const TEN_MIN_HEADING = /^(?:[①②③④⑤⑥⑦]\s*)?(?:如果我今天只有|只有\s*10\s*分钟)/;
+const SECTION_HEADING = /^[①②③④⑤⑥⑦]|^(?:如果我今天只有|只有\s*10\s*分钟)/;
 /** 不编号的条目标题，靠「下一行以 作者： 或 多源讨论 开头」识别。 */
 const NOT_A_TITLE = /^[-*#（]|^按技术|^作者|^原始|^相关|^热度/;
-/** 编号标题：`1. **标题**`，或 `### 01. 标题` 这样带编号的三到六级标题。 */
-const NUMBERED_TITLE = /^\d+\.\s+\*\*|^#{3,6}\s+\d+[.、]\s*\S/;
+/** 编号标题：`1. **标题**`、`1、**标题**`、`1) **标题**`，或 `### 01. 标题` 这样带编号的三到六级标题。 */
+const NUMBERED_TITLE = /^\d+[.、)]\s*\*\*|^#{3,6}\s+\d+[.、)]\s*\S/;
 const LEGACY_TITLE_NEXT = /^(作者[：:]|多源讨论)/;
 /** 整行加粗（`**标题**`）：在「①」章节里就是一条动态的标题，不要求下一行是作者。 */
 const BOLD_TITLE = /^\*\*[^*].*\*\*$/;
 /** 三到六级标题（`### 标题`）：下一行是作者才算条目，否则是 `### AI` 这样的分组标题。 */
 const HEADING_TITLE = /^#{3,6}\s+\S/;
 /** 条目标题前的编号与「标题：」前缀。 */
-const TITLE_PREFIX = /^\d+[.、]\s*/;
+const TITLE_PREFIX = /^\d+[.、)]\s*/;
+const LEADING_BULLET = /^[-*+]\s+/;
+const META_FIELD_PREFIX = /^(?:作者|作者与账号|发布者|原始|相关|链接|来源|原帖|热度|互动)[^：:\n]{0,6}[：:]/;
+const YAML_FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 
+export function isTenMinHeading(plainLine: string): boolean {
+  return TEN_MIN_HEADING.test(plainLine);
+}
 export function isSectionHeading(plainLine: string): boolean {
   return SECTION_HEADING.test(plainLine);
 }
@@ -73,7 +80,7 @@ export function storiesFor(report: Pick<Report, 'id' | 'raw' | 'date' | 'topic'>
   const lines = report.raw.replace(/\r\n/g, '\n').split('\n');
   const start = lines.findIndex((l) => /^①/.test(plain(l)));
   if (start < 0) return [];
-  let end = lines.findIndex((l, i) => i > start && /^②/.test(plain(l)));
+  let end = lines.findIndex((l, i) => i > start && isSectionHeading(plain(l)));
   if (end < 0) end = lines.length;
 
   const body = lines.slice(start + 1, end);
@@ -90,10 +97,16 @@ export function storiesFor(report: Pick<Report, 'id' | 'raw' | 'date' | 'topic'>
 
   return starts.map((index, i) => {
     const block = body.slice(index, starts[i + 1] ?? body.length).join('\n').trim();
+    const blockLines = block.split('\n');
     const title = plain(body[index]).replace(TITLE_PREFIX, '').replace(/^标题[：:]\s*/, '');
     const clean = plain(block);
-    const summaryLine = block.split('\n').map(plain).find((l) => /^发生了什么[：:]/.test(l));
-    const summary = summaryLine?.replace(/^发生了什么[：:]\s*/, '') ?? clean.slice(title.length).trim();
+    const restLines = blockLines
+      .slice(1)
+      .map((l) => plain(l).replace(LEADING_BULLET, '').trim())
+      .filter(Boolean);
+    const summaryLine = restLines.find((l) => /^发生了什么[：:]/.test(l));
+    const fallbackSummary = restLines.find((l) => !META_FIELD_PREFIX.test(l)) ?? restLines.join(' ');
+    const summary = (summaryLine ? summaryLine.replace(/^发生了什么[：:]\s*/, '') : fallbackSummary).trim();
     return {
       id: `${report.id}--${i}`,
       index: i,
@@ -116,12 +129,27 @@ export function countLinks(raw: string): number {
  * 解析规则版本。改动 storiesFor / tagsFor / countLinks 的输出时加一，
  * 服务端会据此重建已存储的动态与统计。
  */
-export const DIGEST_VERSION = 2;
+export const DIGEST_VERSION = 3;
 
 type DigestSource = Pick<Report, 'id' | 'raw' | 'date' | 'topic'>;
 
 export function digestFor(report: DigestSource): ReportDigest {
   return { chars: report.raw.length, links: countLinks(report.raw), stories: storiesFor(report) };
+}
+
+/** 确定性结构体检：原文始终原样归档，但当未拆出卡片或章节时返回明确提示，拒绝静默降级。 */
+export function inspectReportWarnings(raw: string, digest: Pick<ReportDigest, 'stories'>): string[] {
+  const warnings: string[] = [];
+  if (YAML_FRONT_MATTER.test(raw)) {
+    warnings.push('检测到开头包含 YAML Front Matter，建议移除以免影响摘要提取。');
+  }
+  if (digest.stories.length === 0) {
+    warnings.push('未从「① 昨日重要动态」拆出动态卡片，原文已原样归档；请检查章节是否以 ① 开头、条目是否为 1. **标题**。');
+  }
+  if (sectionsFor(raw).length === 0) {
+    warnings.push('未识别出 ①–⑥ 章节标题，阅读页将按普通长文排版渲染。');
+  }
+  return warnings;
 }
 
 export function storySummary(story: Story): StorySummary {

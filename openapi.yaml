@@ -48,6 +48,8 @@ paths:
         Browsers must send a matching `Origin`. Callers without `Origin` are treated as server-side and must
         present a platform identity or `Authorization: Bearer <INGEST_TOKEN>`. Under Cloudflare Access only the
         owner may import from the page (same-origin required; 403 `not_owner` for other signed-in emails).
+        Imports sharing the same `(date, topic)` as an existing stored report automatically merge into that report's
+        revision history rather than creating duplicate issues.
       security:
         - {}
         - ingestToken: []
@@ -423,6 +425,11 @@ components:
         status: {type: string, enum: [created, updated, unchanged]}
         hash: {type: string, description: SHA-256 hex of raw}
         revision: {type: integer, minimum: 1, description: Incremented in the database, so concurrent writers never share one}
+        storiesCount: {type: integer, minimum: 0, description: Number of top-level stories extracted from section ①}
+        warnings:
+          type: array
+          items: {type: string}
+          description: Non-fatal structure diagnostics (for example when raw Markdown is archived verbatim with 0 parsed stories)
     ReportVersion:
       type: object
       required: [id, hash, savedAt, chars]

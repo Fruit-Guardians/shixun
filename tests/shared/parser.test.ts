@@ -130,3 +130,35 @@ test('digest and summary derive counts and drop raw text and bodies', async () =
   assert.ok(storyMatches('Hello 漏洞', '  hello '));
   assert.ok(!storyMatches('abc', 'abd'));
 });
+
+test('parser tolerates common LLM Markdown drifts without corrupting summaries or dropping stories', async () => {
+  const { digestFor, inspectReportWarnings, isTenMinHeading } = await import('#shared');
+  const drifted = grokReport([
+    '1、**第一条带顿号与列表符字段**',
+    '   - **作者：** Steve @sweis',
+    '   - **发生了什么：** 真实摘要不会混入作者或标题残字。',
+    '   - **原始帖：** https://x.com/sweis/status/1',
+    '',
+    '2) **第二条省略发生了什么标签**',
+    '   **作者**：Alice @alice',
+    '   直接写出核心事实叙述，无发生了什么前缀。',
+    '   **原始帖**：https://x.com/alice/status/2',
+  ].join('\n'));
+
+  const digest = digestFor(drifted);
+  assert.equal(digest.stories.length, 2);
+  assert.equal(digest.stories[0].title, '第一条带顿号与列表符字段');
+  assert.equal(digest.stories[0].summary, '真实摘要不会混入作者或标题残字。');
+  assert.equal(digest.stories[1].title, '第二条省略发生了什么标签');
+  assert.equal(digest.stories[1].summary, '直接写出核心事实叙述，无发生了什么前缀。');
+  assert.deepEqual(inspectReportWarnings(drifted.raw, digest), []);
+
+  assert.equal(isTenMinHeading('只有 10 分钟，最值得看的 X 原帖'), true);
+  assert.equal(isTenMinHeading('⑥ 只有 10 分钟，最值得看的 X 原帖'), true);
+  assert.equal(isTenMinHeading('⑦ 如果我今天只有 10 分钟'), true);
+
+  const emptyStoriesRaw = '---\ndate: 2026-10-18\n---\n# 2026-10-18 日报\n\n纯散文没有章节也没有条目。';
+  const emptyDigest = digestFor({ id: 'e', date: '2026-10-18', topic: '全球技术社区', raw: emptyStoriesRaw });
+  const warnings = inspectReportWarnings(emptyStoriesRaw, emptyDigest);
+  assert.equal(warnings.length, 3);
+});

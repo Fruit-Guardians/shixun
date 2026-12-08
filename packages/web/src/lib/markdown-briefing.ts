@@ -1,3 +1,4 @@
+import { isTenMinHeading } from '#shared';
 import type { InlineNode, Line, MarkdownBlock } from './markdown.ts';
 
 const SECTION_NUM_MAP: Record<string, string> = {
@@ -7,9 +8,9 @@ const SECTION_NUM_MAP: Record<string, string> = {
   '④': '04',
   '⑤': '05',
   '⑥': '06',
+  '⑦': '07',
 };
 
-const TEN_MIN_HEADING = /^(?:如果我今天只有|只有\s*10\s*分钟)/;
 const TRAILING_ATTRIBUTION = /^以上内容基于/;
 const BYLINE_LABEL = /^(?:作者|作者与账号|发布者)$/;
 const NARRATIVE_LABEL = /^发生了什么$/;
@@ -184,12 +185,12 @@ export function parseVoiceItem(nodes: readonly InlineNode[]): { monogram: string
 
 export function parseChapterHeading(nodes: readonly InlineNode[]): ParsedChapterHeading {
   const fullText = inlinePlainText(nodes);
-  const circled = fullText.match(/^([①②③④⑤⑥])\s*(.*)$/);
-  const tenMin = !circled && TEN_MIN_HEADING.test(fullText);
+  const tenMin = isTenMinHeading(fullText);
+  const circled = !tenMin ? fullText.match(/^([①②③④⑤⑥⑦])\s*(.*)$/) : null;
   if (!circled && !tenMin) return { kind: 'plain' };
 
-  const num = circled ? SECTION_NUM_MAP[circled[1]] : '10m';
-  const rest = circled ? circled[2] : fullText;
+  const num = tenMin ? '10m' : SECTION_NUM_MAP[circled![1]];
+  const rest = tenMin ? fullText.replace(/^[①②③④⑤⑥⑦]\s*/, '') : circled![2];
   const parenMatch = rest.match(/^([^（(]+?)[（(]([^）)]+)[）)](.*)$/);
   return {
     kind: 'chapter',
@@ -271,7 +272,7 @@ export function composeBriefingBlocks(
   while (i < blocks.length) {
     const block = blocks[i];
 
-    if (block.type === 'h2' && TEN_MIN_HEADING.test(inlinePlainText(block.nodes))) {
+    if (block.type === 'h2' && isTenMinHeading(inlinePlainText(block.nodes))) {
       const children: BriefingBlock[] = [];
       let k = i + 1;
       while (k < blocks.length && blocks[k].type !== 'h2') {

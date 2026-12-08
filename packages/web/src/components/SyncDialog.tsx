@@ -1,7 +1,8 @@
 'use client';
 
-import { ArrowRight, ArrowUpRight, Check, Copy, Download, ExternalLink, Folder, LogIn, LogOut, RefreshCw } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Copy, Download, ExternalLink, FileCode2, Folder, LogIn, LogOut, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { DRIVE_FOLDER_ID } from '#shared';
 import type { SessionResponse, SyncState } from '#shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -13,6 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '../api/client.ts';
 import type { ApiClient } from '../api/client.ts';
+import { STANDARD_AGENT_PROMPT } from '../lib/agent-prompt.ts';
 import { SYNC_LABELS } from '../lib/labels.ts';
 import ModalFrame from './ModalFrame.tsx';
 
@@ -36,7 +38,19 @@ export default function SyncDialog({ open, onOpenChange, ...rest }: SyncDialogPr
 function SyncPanel({ api, sync, session, onRefresh }: Omit<SyncDialogProps, 'open' | 'onOpenChange'>) {
   const owner = session.owner;
   const [copying, setCopying] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
   const [message, setMessage] = useState('');
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(STANDARD_AGENT_PROMPT);
+      setPromptCopied(true);
+      toast('已复制标准 Agent 联动提示词');
+      setTimeout(() => setPromptCopied(false), 1800);
+    } catch {
+      setMessage('提示词复制失败，请查看仓库根目录 REPORT_FORMAT.md。');
+    }
+  }
 
   async function copyCredential() {
     setCopying(true);
@@ -58,12 +72,21 @@ function SyncPanel({ api, sync, session, onRefresh }: Omit<SyncDialogProps, 'ope
         <DialogDescription>个人 Agent 产出简报，API 直连或 Drive 脚本搬运原文，拾讯负责确定性归档与专著阅读。</DialogDescription>
       </DialogHeader>
 
-      <div className="layer-well flex items-center justify-between rounded-xl px-4 py-2.5 font-mono text-xs font-medium text-muted-foreground">
-        <span>个人 Agent · Markdown</span>
-        <ArrowRight className="size-3.5" />
-        <span>Drive / API</span>
-        <ArrowRight className="size-3.5" />
-        <span className="text-foreground">拾讯归档</span>
+      <div className="layer-well space-y-2 rounded-xl px-4 py-2.5">
+        <div className="flex items-center justify-between font-mono text-xs font-medium text-muted-foreground">
+          <span>个人 Agent · Markdown</span>
+          <ArrowRight className="size-3.5" />
+          <span>Drive / API</span>
+          <ArrowRight className="size-3.5" />
+          <span className="text-foreground">拾讯归档</span>
+        </div>
+        <div className="flex items-center justify-between gap-2 border-t border-dashed border-[var(--line-strong)] pt-2 text-[11.5px] text-muted-foreground">
+          <span>与平台卡片及专著 AST 节点 1:1 对齐的定时任务提示词</span>
+          <Button variant="outline" size="xs" className="shrink-0" onClick={copyPrompt}>
+            {promptCopied ? <Check className="size-3.5" /> : <FileCode2 className="size-3.5" />}
+            {promptCopied ? '已复制提示词' : '复制标准 Agent 提示词'}
+          </Button>
+        </div>
       </div>
 
       <Card className="rounded-2xl py-3.5">

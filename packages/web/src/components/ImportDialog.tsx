@@ -1,9 +1,9 @@
 'use client';
 
 import { AlertCircle, ArrowRight, CheckCircle2, FileText, Trash2, Upload } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { DragEvent } from 'react';
-import { DEFAULT_TOPIC, SIGN_IN_PATH, TOPICS } from '#shared';
+import { DEFAULT_TOPIC, SIGN_IN_PATH, TOPICS, digestFor, inspectReportWarnings, sectionsFor } from '#shared';
 import type { ImportRequest, ReportTopic } from '#shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -173,6 +173,15 @@ export default function ImportDialog({ open, onOpenChange, loginPath, onSubmit, 
   const readyQueueCount = queue.filter((q) => !q.problem && q.date && q.raw.trim().length >= 100).length;
   const canSubmit = batchMode ? readyQueueCount === queue.length && queue.length > 0 : Boolean(raw.trim() && date);
 
+  const precheck = useMemo(() => {
+    const trimmed = raw.trim();
+    if (trimmed.length < 100) return null;
+    const digest = digestFor({ id: 'preview', date: date || '2026-01-01', topic, raw });
+    const sections = sectionsFor(raw);
+    const warnings = inspectReportWarnings(raw, digest);
+    return { storiesCount: digest.stories.length, sectionsCount: sections.length, warnings };
+  }, [raw, date, topic]);
+
   return (
     <ModalFrame open={open} onOpenChange={handleOpenChange}>
       <DialogHeader>
@@ -329,6 +338,21 @@ export default function ImportDialog({ open, onOpenChange, loginPath, onSubmit, 
             rows={batchMode ? 5 : 7}
             className="font-mono text-xs"
           />
+          {precheck && (
+            <div
+              className={cn(
+                'flex items-start justify-between gap-2 rounded-lg px-2.5 py-1.5 font-mono text-[11px]',
+                precheck.warnings.length > 0
+                  ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                  : 'bg-[var(--wash)] text-muted-foreground',
+              )}
+            >
+              <span>
+                结构预检：{precheck.storiesCount} 则动态卡片 · {precheck.sectionsCount} 个章节
+                {precheck.warnings.length > 0 ? ` · ${precheck.warnings[0]}` : ''}
+              </span>
+            </div>
+          )}
         </div>
 
         {problem && (

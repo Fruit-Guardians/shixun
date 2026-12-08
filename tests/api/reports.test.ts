@@ -221,3 +221,54 @@ test('corrupted story tags JSON in the database does not break listing reports',
   assert.equal(data.reports.length, 1);
   assert.deepEqual(data.reports[0].stories[0].tags, []);
 });
+
+test('re-runs for the same date and topic merge into revision history across distinct Drive fileIds and surface 0-story warnings', async () => {
+  const h = createHarness({}, { withSeeds: false });
+  const firstFile = {
+    raw: sampleRaw,
+    date: '2026-10-19',
+    topic: '全球技术社区' as const,
+    sourceFileId: '1AA9Z4C-qdLryYO4Vwsr5cvaqfkt1nrsX',
+  };
+  const r1 = (await (await h.call('/api/sync', { method: 'POST', json: firstFile, headers: PROGRAM_HEADERS })).json()) as {
+    id: string;
+    status: string;
+    revision: number;
+    storiesCount: number;
+    warnings: string[];
+  };
+  assert.equal(r1.status, 'created');
+  assert.equal(r1.revision, 1);
+  assert.ok(r1.storiesCount > 0);
+  assert.deepEqual(r1.warnings, []);
+
+  // Bot 重跑在云盘产生了第二个同名文件（不同 fileId），应合并为同一期的 revision 2 而非生成重复日报。
+  const secondFile = {
+    raw: `${sampleRaw}\n补充修订说明。`,
+    date: '2026-10-19',
+    topic: '全球技术社区' as const,
+    sourceFileId: '1BB9Z4C-qdLryYO4Vwsr5cvaqfkt1nrsY',
+  };
+  const r2 = (await (await h.call('/api/sync', { method: 'POST', json: secondFile, headers: PROGRAM_HEADERS })).json()) as {
+    id: string;
+    status: string;
+    revision: number;
+  };
+  assert.equal(r2.id, r1.id);
+  assert.equal(r2.status, 'updated');
+  assert.equal(r2.revision, 2);
+
+  const archive = (await (await h.call('/api/reports')).json()) as ReportsResponse;
+  assert.equal(archive.reports.length, 1);
+  assert.equal(archive.reports[0].revision, 2);
+  assert.equal(archive.reports[0].sourceFileId, '1BB9Z4C-qdLryYO4Vwsr5cvaqfkt1nrsY');
+
+  // 正文合法但未拆出动态卡片时，照常原样归档并在 warnings 中明确返回诊断提示。
+  const proseOnly = `# 2026-10-20 全球技术社区日报\n\n${'今日仅有一段纯散文记录，没有按条目格式编号。'.repeat(8)}`;
+  const r3 = (await (
+    await h.call('/api/reports', { method: 'POST', json: { raw: proseOnly, date: '2026-10-20' }, headers: USER_HEADERS })
+  ).json()) as { status: string; storiesCount: number; warnings: string[] };
+  assert.equal(r3.status, 'created');
+  assert.equal(r3.storiesCount, 0);
+  assert.ok(r3.warnings.length > 0);
+});

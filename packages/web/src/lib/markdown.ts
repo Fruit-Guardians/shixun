@@ -1,114 +1,9 @@
 import { isLegacyTitle, isNumberedTitle, isSectionHeading, plain } from '#shared';
+import { parseInline, safeHref, shortUrl } from './markdown-inline.ts';
+import type { InlineNode } from './markdown-inline.ts';
 
-/** 只放行 http(s) 链接，其余协议（javascript:、data: 等）一律当作纯文字。 */
-export function safeHref(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
-
-/* ───────────────────────── 行内 ───────────────────────── */
-
-export type InlineNode =
-  | { type: 'text'; text: string }
-  | { type: 'link'; label: string; href: string; kind?: 'url' | 'mention' }
-  | { type: 'strong'; children: InlineNode[] }
-  | { type: 'em'; children: InlineNode[] }
-  | { type: 'del'; children: InlineNode[] }
-  | { type: 'code'; text: string }
-  | { type: 'br' };
-
-/** 同一位置先匹配到的优先：代码 > 链接 > 裸网址 > 粗体 > 删除线 > 斜体 > @账号。 */
-const INLINE_TOKENS = new RegExp(
-  '(' +
-    [
-      '`[^`\\n]+`',
-      '\\[[^\\]\\n]+\\]\\((?:[^()\\s]|\\([^()\\s]*\\))+\\)',
-      'https?:\\/\\/[^\\s<>，；（）、。“”‘’【】「」《》！？]+',
-      '\\*\\*(?:[^*\\n]|\\*(?!\\*))+?\\*\\*',
-      '~~[^~\\n]+~~',
-      '(?<![*\\w])\\*(?![\\s*])[^*\\n]*?[^\\s*]\\*(?![*\\w])',
-      '(?<![\\w@./])@[A-Za-z0-9_]{1,15}(?![\\w@])',
-    ].join('|') +
-    ')',
-  'g',
-);
-
-const count = (text: string, ch: string) => text.split(ch).length - 1;
-
-/** 网址末尾的英文标点通常属于句子而不是网址；括号成对时保留。 */
-function trimUrl(url: string): [url: string, rest: string] {
-  let end = url.length;
-  while (end > 0) {
-    const ch = url[end - 1];
-    const head = url.slice(0, end);
-    if (ch === ')' && count(head, '(') >= count(head, ')')) break;
-    if (!/[.,;:!?'")\]]/.test(ch)) break;
-    end--;
-  }
-  return [url.slice(0, end), url.slice(end)];
-}
-
-/** 裸网址的显示文字：去掉协议与 www.，过长时保留首尾。完整地址放在 title 里。 */
-export function shortUrl(href: string, max = 48): string {
-  const text = href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
-  return text.length > max ? `${text.slice(0, max - 13)}…${text.slice(-12)}` : text;
-}
-
-export function parseInline(text: string): InlineNode[] {
-  const nodes: InlineNode[] = [];
-  const pushText = (value: string) => {
-    if (!value) return;
-    const last = nodes.at(-1);
-    if (last?.type === 'text') last.text += value;
-    else nodes.push({ type: 'text', text: value });
-  };
-
-  for (const token of text.split(INLINE_TOKENS)) {
-    if (!token) continue;
-
-    if (token.length > 2 && token.startsWith('`') && token.endsWith('`')) {
-      nodes.push({ type: 'code', text: token.slice(1, -1) });
-      continue;
-    }
-    const link = token.match(/^\[([^\]]+)\]\((.+)\)$/);
-    if (link) {
-      const href = safeHref(link[2]);
-      if (href) nodes.push({ type: 'link', label: link[1], href });
-      else pushText(link[1]);
-      continue;
-    }
-    if (/^https?:\/\//.test(token)) {
-      const [url, rest] = trimUrl(token);
-      const href = safeHref(url);
-      if (href) nodes.push({ type: 'link', label: shortUrl(url), href, kind: 'url' });
-      else pushText(url);
-      pushText(rest);
-      continue;
-    }
-    if (token.length > 4 && token.startsWith('**') && token.endsWith('**')) {
-      nodes.push({ type: 'strong', children: parseInline(token.slice(2, -2)) });
-      continue;
-    }
-    if (token.length > 4 && token.startsWith('~~') && token.endsWith('~~')) {
-      nodes.push({ type: 'del', children: parseInline(token.slice(2, -2)) });
-      continue;
-    }
-    if (token.length > 2 && token.startsWith('*') && token.endsWith('*')) {
-      nodes.push({ type: 'em', children: parseInline(token.slice(1, -1)) });
-      continue;
-    }
-    if (/^@\w+$/.test(token)) {
-      nodes.push({ type: 'link', label: token, href: `https://x.com/${token.slice(1)}`, kind: 'mention' });
-      continue;
-    }
-    pushText(token);
-  }
-  return nodes;
-}
+export { parseInline, safeHref, shortUrl };
+export type { InlineNode };
 
 /* ───────────────────────── 块 ───────────────────────── */
 
@@ -158,10 +53,10 @@ const SOURCE_LABEL = /原始|相关|链接|来源|原帖|帖子|代表|GitHub|X 
 const META_LABEL = /热度|互动/;
 
 /**
- * 字段行：`**标签**：值`（半角或全角冒号）或 `标签：值`（只认全角冒号，避免把 https: 和时间当成标签）。
+ * 字段行：`**标签**：值`、`**标签：**值`（半角或全角冒号）或 `标签：值`（只认全角冒号，避免把 https: 和时间当成标签）。
  * 标签不超过 12 个字符（加粗的标签放宽到 20），不含句读和括号。
  */
-const BOLD_FIELD = /^\*\*([^*：:]{1,20}?)\*\*\s*[：:]\s*(.*)$/;
+const BOLD_FIELD = /^(?:\*\*([^*：:]{1,20}?)\*\*\s*[：:]|\*\*([^*：:]{1,20}?)[：:]\*\*)\s*(.*)$/;
 const PLAIN_FIELD = /^([^\s*：:（(【[`@][^：:（(【[`，。；,;]{0,11}?)\s*：\s*(.*)$/;
 const HAS_LETTER = /\p{L}/u;
 
@@ -187,11 +82,20 @@ function toneOf(text: string): Tone | undefined {
 
 export function toLine(raw: string): Line {
   const text = stripHardBreak(raw.trim());
-  const field = text.match(BOLD_FIELD) ?? text.match(PLAIN_FIELD);
-  if (field && HAS_LETTER.test(field[1]) && field[2]) {
-    const label = field[1].trim();
+  const boldField = text.match(BOLD_FIELD);
+  if (boldField) {
+    const rawLabel = (boldField[1] ?? boldField[2] ?? '').trim();
+    const rawValue = boldField[3];
+    if (HAS_LETTER.test(rawLabel) && rawValue) {
+      const tone = META_LABEL.test(rawLabel) ? 'meta' : SOURCE_LABEL.test(rawLabel) ? 'source' : undefined;
+      return { label: rawLabel, tone, nodes: parseInline(rawValue) };
+    }
+  }
+  const plainField = text.match(PLAIN_FIELD);
+  if (plainField && HAS_LETTER.test(plainField[1]) && plainField[2]) {
+    const label = plainField[1].trim();
     const tone = META_LABEL.test(label) ? 'meta' : SOURCE_LABEL.test(label) ? 'source' : undefined;
-    return { label, tone, nodes: parseInline(field[2]) };
+    return { label, tone, nodes: parseInline(plainField[2]) };
   }
   return { tone: toneOf(text), nodes: parseInline(text) };
 }
@@ -347,7 +251,7 @@ class Parser {
     const title = stripHardBreak(this.text(start)).replace(/^#{3,6}\s+/, '');
     const number = title.match(/^(\d+)[.、)]\s*/);
     const heading = unwrapBold(title.replace(/^\d+[.、)]\s*/, ''))
-      .replace(/^\*\*标题\*\*\s*[：:]\s*/, '')
+      .replace(/^\*\*标题[：:]?\*\*\s*[：:]?\s*/, '')
       .replace(/^标题[：:]\s*/, '');
 
     const lines: Line[] = [];
@@ -433,11 +337,15 @@ class Parser {
         const raw = this.lines[this.i];
         if (!this.text(this.i)) {
           const k = this.nextNonBlank(this.i);
-          if (k < 0 || this.isHardStop(k) || indentOf(this.lines[k]) <= indent) break;
+          const attachedAfterBlank =
+            k >= 0 && ordered && !this.startsBlock(k) && KNOWN_FIELD_PREFIX.test(this.text(k));
+          if (k < 0 || this.isHardStop(k) || (indentOf(this.lines[k]) <= indent && !attachedAfterBlank)) break;
           this.i = k;
           continue;
         }
-        if (this.isHardStop(this.i) || indentOf(raw) <= indent) break;
+        const attachedUnindented =
+          ordered && !this.startsBlock(this.i) && KNOWN_FIELD_PREFIX.test(this.text(this.i));
+        if (this.isHardStop(this.i) || (indentOf(raw) <= indent && !attachedUnindented)) break;
         if (LIST_MARKER.test(raw)) {
           const sub = this.list(indentOf(raw));
           if (item.children) item.children.items.push(...sub.items);
@@ -498,9 +406,9 @@ class Parser {
 
 const SENTENCE_PUNCTUATION = /[。，；：！？、,.;:!?]/;
 /** 下一行以这些已知日报字段开头时，当前短行就是未编号条目的小标题（如「FigCraft」「Agent 推理效率：latent vs text」）。 */
-const ENTRY_NEXT_FIELD = /^(?:\*\*)?(?:核心问题|核心功能|核心|GitHub|理由)(?:\*\*)?\s*[：:]/i;
+const ENTRY_NEXT_FIELD = /^(?:\*\*)?(?:核心问题|核心功能|核心|GitHub|理由)(?:[：:]\*\*|\*\*\s*[：:]|\s*[：:])/i;
 const KNOWN_FIELD_PREFIX =
-  /^(?:\*\*)?(?:作者|发生了什么|为什么|原始|相关|来源|热度|互动|核心|参与|主要观点|观点|代表|分析|GitHub|昨日|昨天|新意|推荐|理由)(?:[^：:\n]{0,8})?(?:\*\*)?\s*[：:]/i;
+  /^(?:\*\*)?(?:作者|发生了什么|验证|为什么|原始|相关|来源|热度|互动|核心|参与|主要观点|观点|代表|分析|GitHub|昨日|昨天|新意|推荐|理由)(?:[^：:*\n]{0,8})?(?:[：:]\*\*|\*\*\s*[：:]|\s*[：:])/i;
 /** 未加 `- ` 的博主追踪行：`@handle：…` 或 `@handle（简介）：…`。 */
 const BARE_MENTION_ITEM = /^@[A-Za-z0-9_]{1,15}(?:\s*\/\s*@[A-Za-z0-9_]{1,15})*(?:\s*[（(][^）)\n]{1,40}[）)])?\s*[：:—]/;
 

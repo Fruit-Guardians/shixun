@@ -34,20 +34,28 @@ function syncDriveReports() {
     while (files.hasNext()) {
       if (Date.now() - started > CONFIG.maxRunMs) { props.setProperty('DRIVE_SCAN_CURSOR', files.getContinuationToken()); break; }
       const file = files.next();
-      if (!/\.md(?:\.txt)?$|\.markdown$/i.test(file.getName())) continue;
+      const name = file.getName();
+      const mime = typeof file.getMimeType === 'function' ? String(file.getMimeType() || '') : '';
+      const isGoogleDoc = mime === 'application/vnd.google-apps.document';
+      const isMarkdownName = /\.md(?:\.txt)?$|\.markdown$/i.test(name);
+      if (!isMarkdownName && !(isGoogleDoc && /20\d{2}-\d{2}-\d{2}/.test(name))) continue;
       const key = 'FILE_' + file.getId();
       const stamp = file.getLastUpdated().toISOString() + ':' + file.getSize();
-      if (props.getProperty(key) === stamp) { result.unchanged++; continue; }
+      if (!isGoogleDoc && props.getProperty(key) === stamp) { result.unchanged++; continue; }
       try {
+        if (isGoogleDoc) throw new Error('文件被创建为在线 Google Docs 文档而非纯文本 Markdown（.md），请改为保存 UTF-8 纯文本文件。');
         if (file.getSize() > CONFIG.maxBytes) throw new Error('Markdown 超过 500 KB。');
         const raw = file.getBlob().getDataAsString('UTF-8');
-        const date = extractReportDate_(file.getName(), raw);
-        const topic = /安全专题/.test(file.getName()) ? '安全专题' : '全球技术社区';
+        const date = extractReportDate_(name, raw);
+        const topic = /安全专题/.test(name) ? '安全专题' : '全球技术社区';
         const hash = sha256_(raw);
         const record = siteRequest_('/api/sync', 'post', access, {raw, date, topic, sourceFileId: file.getId(), transport: 'google-apps-script', sourceModifiedAt: file.getLastUpdated().toISOString()});
         if (!record.id || record.hash !== hash) throw new Error('写入结果摘要不匹配。');
         const readback = siteRequest_('/api/reports/' + encodeURIComponent(record.id), 'get', access);
         if (readback !== raw || sha256_(readback) !== hash) throw new Error('全文回读不一致。');
+        if (Array.isArray(record.warnings) && record.warnings.length > 0) {
+          console.log('文件 ' + file.getId() + ' 结构提示：' + record.warnings.join('；'));
+        }
         props.setProperty(key, stamp);
         result[record.status === 'created' ? 'created' : record.status === 'updated' ? 'updated' : 'unchanged']++;
       } catch (e) {
